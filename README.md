@@ -250,11 +250,12 @@ There is nothing to find until the first callback arrives.
 - **Your account,** such as credits, sender ids or API keys: contact the Rayo SMS business you have the account with. It
   is the one whose address you use as `baseUrl`:
 
-| Business                               | `baseUrl`                 | Email                 | Contact form                                     |
-| -------------------------------------- | ------------------------- | --------------------- | ------------------------------------------------ |
-| [rayo.gr](https://www.rayo.gr)         | `https://sms-api.rayo.gr` | <support@rayo.gr>     | [Contact us](https://sms.rayo.gr/contact_us)     |
-| [rayosms.com](https://www.rayosms.com) | `https://api.rayosms.com` | <support@rayosms.com> | [Contact us](https://app.rayosms.com/contact_us) |
-| [rayosms.nl](https://www.rayosms.nl)   | `https://api.rayosms.nl`  | <support@rayosms.nl>  | [Contact us](https://app.rayosms.nl/contact_us)  |
+| Business                                   | `baseUrl`                   | Email                   | Contact form                                       |
+| ------------------------------------------ | --------------------------- | ----------------------- | -------------------------------------------------- |
+| [rayo.gr](https://www.rayo.gr)             | `https://sms-api.rayo.gr`   | <support@rayo.gr>       | [Contact us](https://sms.rayo.gr/contact_us)       |
+| [rayosms.com](https://www.rayosms.com)     | `https://api.rayosms.com`   | <support@rayosms.com>   | [Contact us](https://app.rayosms.com/contact_us)   |
+| [rayosms.nl](https://www.rayosms.nl)       | `https://api.rayosms.nl`    | <support@rayosms.nl>    | [Contact us](https://app.rayosms.nl/contact_us)    |
+| [rayosms.co.uk](https://www.rayosms.co.uk) | `https://api.rayosms.co.uk` | <support@rayosms.co.uk> | [Contact us](https://app.rayosms.co.uk/contact_us) |
 
 ## Versions
 

@@ -8,6 +8,11 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+### Added
+
+- The README lists the API address and the support contacts of [rayosms.co.uk](https://www.rayosms.co.uk), our business
+  in the United Kingdom.
+
 ## [0.2.0] - 2026-12-14
 
 Delivery tracking: know whether each SMS reached the phone.
