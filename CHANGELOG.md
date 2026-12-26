@@ -8,6 +8,10 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
+Your SMS in the Medusa admin: see what your store sent, whether it arrived, and how many credits are left.
+
 ### Added
 
 - Your SMS in the Medusa admin, for stores that have the plugin in `plugins`: a page with every SMS that the store sent,
@@ -55,6 +59,7 @@ The first release: send SMS from a Medusa store.
 - The plugin never repeats a failed send by itself. When an SMS may have been sent although no answer arrived, the error
   says so.
 
-[Unreleased]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/releases/tag/v0.1.0
