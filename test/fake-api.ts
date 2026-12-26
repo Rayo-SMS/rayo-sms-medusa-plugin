@@ -14,24 +14,38 @@ interface Answer {
   body: unknown;
 }
 
-export const ACCEPTED: Answer = {
-  status: 200,
-  body: {
-    result: {
-      username: "shop",
-      resultCode: "1",
-      resultDescription: "SUCCESS",
-      clientRequestId: null,
-      smsServerRequestId: "sms-request-1",
-      smsRequestScheduleId: null,
+/** The API's answer to a send that it accepted, with the id of the request. */
+export function acceptedAs(smsServerRequestId: string): Answer {
+  return {
+    status: 200,
+    body: {
+      result: {
+        username: "shop",
+        resultCode: "1",
+        resultDescription: "SUCCESS",
+        clientRequestId: null,
+        smsServerRequestId,
+        smsRequestScheduleId: null,
+      },
     },
-  },
+  };
+}
+
+export const ACCEPTED = acceptedAs("sms-request-1");
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** One wrong id is enough for the real API to refuse the whole list. */
+const NOT_UUIDS: Answer = {
+  status: 422,
+  body: { error: "smsServerRequestId must be a comma-separated list of UUIDs" },
 };
 
 /** A local stand-in for the Rayo SMS API, so that tests never send an SMS. */
 export async function startFakeApi() {
   const requests: RecordedRequest[] = [];
   let answer: Answer | "hang up" = ACCEPTED;
+  const answersByPath = new Map<string, Answer>();
 
   const server = createServer((request, response) => {
     let text = "";
@@ -41,14 +55,19 @@ export async function startFakeApi() {
         method: request.method,
         url: request.url,
         headers: request.headers,
-        body: JSON.parse(text) as Record<string, unknown>,
+        body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
       });
       if (answer === "hang up") {
         request.socket.destroy();
         return;
       }
-      response.writeHead(answer.status, { "Content-Type": "application/json" });
-      response.end(typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body));
+      const { pathname, searchParams } = new URL(request.url ?? "/", "http://localhost");
+      const requestIds = searchParams.get("smsServerRequestId")?.split(",") ?? [];
+      const { status, body } = requestIds.every((id) => UUID.test(id))
+        ? (answersByPath.get(pathname) ?? answer)
+        : NOT_UUIDS;
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(typeof body === "string" ? body : JSON.stringify(body));
     });
   });
   server.listen(0, "127.0.0.1");
@@ -60,8 +79,13 @@ export async function startFakeApi() {
     answerWith(next: Answer | "hang up") {
       answer = next;
     },
+    /** Answers one path, such as `/v1/messages`, in its own way. */
+    answerPathWith(path: string, next: Answer) {
+      answersByPath.set(path, next);
+    },
     reset() {
       requests.length = 0;
+      answersByPath.clear();
       answer = ACCEPTED;
     },
     async close() {

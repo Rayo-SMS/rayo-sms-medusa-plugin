@@ -1,14 +1,9 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { parseDeliveryStatusCallback, RayoSmsInvalidArgumentError } from "@rayo-sms/sdk";
+import { saveStatus } from "../../../../lib/save-status";
 import { RAYO_SMS_MODULE } from "../../../../modules/rayo-sms";
 import { SIGNATURE_HEADER, type RayoSmsModuleService } from "../../../../modules/rayo-sms/service";
-
-/** The event a store can subscribe to, emitted each time an SMS's status changes. */
-const STATUS_UPDATED = "rayo_sms.status_updated";
-
-/** What the API sends as the error description of an SMS that has no error. */
-const NO_ERROR = "no error";
 
 /**
  * Takes a delivery status callback from Rayo SMS. Anyone can call this address, so nothing in the
@@ -61,17 +56,14 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     return;
   }
 
-  const update = {
+  await saveStatus(req.scope, {
     message_id: callback.internalSmsOutDeliveryId,
     request_id: callback.smsServerRequestId || null,
     notification_id: notificationId,
     status: callback.status,
-    error_description: errorDescriptionOf(callback.errorDescription),
-  };
-  const eventBus = req.scope.resolve(Modules.EVENT_BUS);
-  await rayoSms.recordStatus({ ...update, status_updated_at: statusUpdatedAt }, () =>
-    eventBus.emit({ name: STATUS_UPDATED, data: update }),
-  );
+    error_description: callback.errorDescription ?? null,
+    status_updated_at: statusUpdatedAt,
+  });
   res.sendStatus(200);
 }
 
@@ -88,10 +80,6 @@ function warnOfRefusal(req: MedusaRequest, reason: string): void {
   req.scope
     .resolve(ContainerRegistrationKeys.LOGGER)
     .warn(`Rayo SMS: refused a delivery status callback, because ${reason}`);
-}
-
-function errorDescriptionOf(description: string | undefined): string | null {
-  return description && description !== NO_ERROR ? description : null;
 }
 
 async function notificationExists(req: MedusaRequest, id: string): Promise<boolean> {

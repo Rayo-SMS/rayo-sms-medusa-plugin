@@ -1,10 +1,10 @@
 import { createHmac } from "node:crypto";
-import { rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startFakeApi } from "../test/fake-api";
+import { installPlugin } from "./install-plugin";
 
 /** Made up: the test store checks callbacks with it, and the tests sign them with it. */
 const SIGNING_SECRET = "test-signing-secret";
@@ -12,11 +12,7 @@ const PATH = "/hooks/rayo-sms/delivery-status";
 
 let api: Awaited<ReturnType<typeof startFakeApi>>;
 beforeAll(async () => {
-  // Medusa looks for plugins and providers in node_modules, so "install" this one there.
-  const link = join(__dirname, "../node_modules/@rayo-sms/medusa-plugin");
-  rmSync(link, { force: true });
-  symlinkSync(join(__dirname, ".."), link, "dir");
-
+  installPlugin();
   api = await startFakeApi();
   // The runner reads the store's medusa-config.js before it sets its own `env` option.
   process.env.RAYO_SMS_BASE_URL = api.baseUrl;
