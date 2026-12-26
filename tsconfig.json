@@ -23,5 +23,5 @@
     "swc": true
   },
   "include": ["**/*", ".medusa/types/*"],
-  "exclude": ["node_modules", ".medusa/server", ".cache", "eslint.config.*"]
+  "exclude": ["node_modules", "src/admin", ".medusa/server", ".cache", "eslint.config.*"]
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { signingSecretsOf, type RayoSmsPluginOptions } from "../src/modules/rayo-sms/options";
+import {
+  lowCreditThresholdOf,
+  signingSecretsOf,
+  type RayoSmsPluginOptions,
+} from "../src/modules/rayo-sms/options";
 
 describe("signingSecretsOf", () => {
   it("takes one secret, or both while one replaces the other", () => {
@@ -19,5 +23,17 @@ describe("signingSecretsOf", () => {
   it.each([[""], [" "], [[]], [["old", ""]], [null], [42]])("rejects %j", (secret) => {
     const options = { callbackSigningSecret: secret } as unknown as RayoSmsPluginOptions;
     expect(() => signingSecretsOf(options)).toThrow("'callbackSigningSecret' option must be");
+  });
+});
+
+describe("lowCreditThresholdOf", () => {
+  it("is 100 credits, unless the store gives its own", () => {
+    expect(lowCreditThresholdOf(undefined)).toBe(100);
+    expect(lowCreditThresholdOf({ lowCreditThreshold: 0 })).toBe(0);
+  });
+
+  it.each(["500", -1, NaN])("rejects %j", (lowCreditThreshold) => {
+    const options = { lowCreditThreshold } as RayoSmsPluginOptions;
+    expect(() => lowCreditThresholdOf(options)).toThrow("'lowCreditThreshold' option");
   });
 });
