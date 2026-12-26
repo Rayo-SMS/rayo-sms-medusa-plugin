@@ -9,7 +9,7 @@ import {
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex";
 import { FINAL_DELIVERY_STATUSES, verifyCallbackSignature } from "@rayo-sms/sdk";
 import { RayoSmsDelivery } from "./models/rayo-sms-delivery";
-import { signingSecretsOf, type RayoSmsPluginOptions } from "./options";
+import { lowCreditThresholdOf, signingSecretsOf, type RayoSmsPluginOptions } from "./options";
 
 export interface DeliveryUpdate {
   message_id: string;
@@ -34,15 +34,22 @@ const FINAL = FINAL_DELIVERY_STATUSES.map(() => "?").join(", ");
 
 export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery }) {
   private readonly signingSecrets: string[];
+  private readonly lowCreditThreshold: number;
 
   constructor(dependencies: Record<string, unknown>, options?: RayoSmsPluginOptions) {
     super(...arguments);
     this.signingSecrets = signingSecretsOf(options);
+    this.lowCreditThreshold = lowCreditThresholdOf(options);
   }
 
   /** Whether the store is set up to take delivery status callbacks. */
   async takesCallbacks(): Promise<boolean> {
     return this.signingSecrets.length > 0;
+  }
+
+  /** The number of credits below which the admin warns. */
+  async getLowCreditThreshold(): Promise<number> {
+    return this.lowCreditThreshold;
   }
 
   /** Whether a callback comes from Rayo SMS, and was sent in the last minutes. */

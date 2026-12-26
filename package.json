@@ -28,6 +28,11 @@
   ],
   "exports": {
     "./package.json": "./package.json",
+    "./admin": {
+      "import": "./.medusa/server/src/admin/index.mjs",
+      "require": "./.medusa/server/src/admin/index.js",
+      "default": "./.medusa/server/src/admin/index.js"
+    },
     "./.medusa/server/src/modules/*": "./.medusa/server/src/modules/*/index.js",
     "./providers/*": "./.medusa/server/src/providers/*/index.js"
   },
@@ -45,32 +50,49 @@
     "lint": "medusa lint",
     "prepublishOnly": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build",
     "test": "vitest run --dir test",
-    "test:integration": "npm run build && vitest run --dir integration-tests --globals",
-    "typecheck": "tsc --noEmit"
+    "test:integration": "npm run build && vitest run --dir integration-tests --globals --hookTimeout 60000",
+    "typecheck": "tsc --noEmit && tsc -p src/admin"
   },
   "dependencies": {
+    "@medusajs/js-sdk": "^2.23.2",
     "@rayo-sms/sdk": "^0.3.0"
   },
   "devDependencies": {
+    "@medusajs/admin-sdk": "2.23.2",
     "@medusajs/cli": "2.23.2",
     "@medusajs/eslint-plugin": "2.23.2",
     "@medusajs/framework": "2.23.2",
+    "@medusajs/icons": "2.23.2",
     "@medusajs/medusa": "2.23.2",
     "@medusajs/test-utils": "2.23.2",
+    "@medusajs/ui": "4.3.2",
     "@swc/core": "^1.7.28",
+    "@tanstack/react-query": "5.107.1",
     "@types/node": "^22.20.7",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "ajv": "^8.20.0",
     "eslint": "^9.0.0",
     "jiti": "^2.0.0",
     "prettier": "^3.10.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "7.18.5",
     "ts-node": "^10.9.2",
     "typescript": "^5.6.2",
     "vitest": "^5.1.2",
     "yalc": "^1.0.0-pre.53"
   },
   "peerDependencies": {
+    "@medusajs/admin-sdk": "^2.23.2",
     "@medusajs/framework": "^2.23.2",
-    "@medusajs/medusa": "^2.23.2"
+    "@medusajs/icons": "^2.23.2",
+    "@medusajs/medusa": "^2.23.2",
+    "@medusajs/ui": "^4.3.0",
+    "@tanstack/react-query": "^5.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.0.0"
   },
   "overrides": {
     "typescript": "$typescript"

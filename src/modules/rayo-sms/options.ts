@@ -7,6 +7,20 @@ export interface RayoSmsPluginOptions {
    * callbacks. While you move to another callback, give the secrets of both.
    */
   callbackSigningSecret?: string | string[];
+  /** The admin warns when your account has fewer credits than this. Defaults to 100. */
+  lowCreditThreshold?: number;
+}
+
+/** Returns the number of credits below which the admin warns. */
+export function lowCreditThresholdOf(options: RayoSmsPluginOptions | undefined): number {
+  const value: unknown = options?.lowCreditThreshold ?? 100;
+  if (typeof value !== "number" || !(value >= 0)) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Rayo SMS: the 'lowCreditThreshold' option must be a number from 0, not text.",
+    );
+  }
+  return value;
 }
 
 /** Returns the signing secrets, none when the option is not set. */
