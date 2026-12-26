@@ -10,8 +10,20 @@ in git (e.g. `v1.0.0`).
 
 ### Added
 
+- Your SMS in the Medusa admin, for stores that have the plugin in `plugins`: a page with every SMS that the store sent,
+  its text and its delivery status, with filters and a search by mobile number; the SMS of an order on the order's page,
+  when the notification has the order's `resource_type` and `resource_id`; and your balance, with a warning when it is
+  below the new `lowCreditThreshold` option (100 credits by default).
+- A job that asks Rayo SMS every 15 minutes about the SMS without a final status. A callback that got lost no longer
+  leaves an SMS without its status, and stores without a callback get the statuses too. It emits the same
+  `rayo_sms.status_updated` event, which can now also have the status `processing_error`.
 - The README lists the API address and the support contacts of [rayosms.co.uk](https://www.rayosms.co.uk), our business
   in the United Kingdom.
+
+### Changed
+
+- The packages of the Medusa admin that the screens use, such as `@medusajs/ui`, `react` and `@tanstack/react-query`, are
+  new peer dependencies. A Medusa application already has them.
 
 ## [0.2.0] - 2026-12-14
 

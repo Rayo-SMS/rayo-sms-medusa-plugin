@@ -1,7 +1,8 @@
 # Rayo SMS plugin for Medusa
 
 The official [Medusa](https://medusajs.com) plugin for sending SMS notifications through the Rayo SMS Gateway API. It
-adds a provider to Medusa's Notification Module, and can follow each SMS until it is delivered. It is built on
+adds a provider to Medusa's Notification Module, follows each SMS until it is delivered, and shows your SMS in the
+Medusa admin. It is built on
 [`@rayo-sms/sdk`](https://www.npmjs.com/package/@rayo-sms/sdk).
 
 ## Requirements
@@ -85,6 +86,8 @@ await notifications.createNotifications({
   channel: "sms",
   template: "order-shipped",
   content: { text: "Your order has shipped." },
+  resource_type: "order",
+  resource_id: order.id,
 });
 ```
 
@@ -93,6 +96,8 @@ await notifications.createNotifications({
   refused, so a shopper cannot make your store text several numbers from one phone field.
 - **`from`** is optional and replaces the `sender` option for this SMS.
 - **`template`** names the text to send when there is no `content.text`. See [Templates](#templates).
+- **`resource_type`** and **`resource_id`** are optional. With an order's id, the SMS also shows on the order's page in the
+  [admin](#your-sms-in-the-admin).
 
 Medusa stores the API's request id as the notification's `external_id`. The notification's own `id` is sent to the API
 as the client request id, so you can find the SMS from either side.
@@ -143,16 +148,49 @@ Medusa's `idempotency_key`: creating a notification again with the key of a fail
 Rayo SMS does not send the same text to the same number twice within 6 hours. Medusa still shows `success`, but no
 second SMS goes out and no delivery status arrives for it. Use a different text when you test.
 
+## Your SMS in the admin
+
+Add the plugin to `plugins` in `medusa-config.ts`, next to the provider that you have already set up in `modules`:
+
+```ts
+module.exports = defineConfig({
+  // ...
+  plugins: [{ resolve: "@rayo-sms/medusa-plugin", options: {} }],
+});
+```
+
+Then create the plugin's table with `npx medusa db:migrate`, and restart the store. The admin gets:
+
+- **An SMS page,** with every SMS that your store sent, its text and its delivery status. You can filter it by status and
+  date, and search it by mobile number. SMS that your account sends from other systems are not in it.
+- **The SMS of an order,** on the order's page, when the notification has the order's id (see
+  [Sending an SMS](#sending-an-sms)).
+- **Your balance,** on the SMS page, and a warning there and under the order list when your credits are low. You can move the
+  boxes with Medusa's own layout editor.
+
+Nothing in these screens sends an SMS or changes a setting. They use the API key of the provider. The texts are not stored
+in Medusa: the plugin asks Rayo SMS for them when a page opens, and a text that Rayo SMS has masked shows as "Masked".
+
+| Option                  | Description                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `lowCreditThreshold`    | The admin warns when your account has fewer credits than this. Default: `100`. Use `0` for no warning. |
+| `callbackSigningSecret` | The signing secret of the callback that points to your store. See [Delivery status](#delivery-status). |
+
+In a store that uses Medusa's roles, the screens need the permission to read notifications.
+
 ## Delivery status
 
 In Medusa, a notification with the status `success` was accepted by Rayo SMS, which does not mean that it was delivered.
-To know whether it was, let Rayo SMS call your store each time the status of an SMS changes.
+To know whether it was, add the plugin to `plugins` (see [Your SMS in the admin](#your-sms-in-the-admin)). Every 15
+minutes it asks Rayo SMS about the SMS of the last three days that have no final status yet.
+
+To know it at once, also let Rayo SMS call your store each time the status of an SMS changes:
 
 1. In the web application, go to **Advanced → Settings → Callbacks** and click **Add a callback**. Set **Enabled** to
    **Yes** and the URL to `https://<your-medusa-server>/hooks/rayo-sms/delivery-status`, and click **Save**. The address
    must be reachable from the internet.
 2. Open the callback that you added, and copy its id and its signing secret.
-3. In `medusa-config.ts`, add the plugin to `plugins`, next to the provider that you have already set up in `modules`:
+3. In `medusa-config.ts`, give the plugin the signing secret:
 
    ```ts
    module.exports = defineConfig({
@@ -167,7 +205,7 @@ To know whether it was, let Rayo SMS call your store each time the status of an 
    ```
 
 4. In the provider's options, set `trackDelivery: true` and `callbackId` to the id that you copied.
-5. Create the plugin's table with `npx medusa db:migrate`, and restart the store.
+5. Restart the store.
 6. Open the callback again and click **Test**. It succeeds when your store accepts the signed test callback,
    even if the callback is disabled, so check that **Enabled** is **Yes**.
 
@@ -193,8 +231,8 @@ A callback has one signing secret at a time, so change it by moving to a second 
 
 ### Reacting to a status
 
-The plugin emits `rayo_sms.status_updated` when the status of an SMS changes. Use the status in the event: the stored one
-can be a moment behind. For example, in
+The plugin emits `rayo_sms.status_updated` when the status of an SMS changes, whether a callback or its own question to
+Rayo SMS brought it. Use the status in the event: the stored one can be a moment behind. For example, in
 `src/subscribers/sms-status.ts`:
 
 ```ts
@@ -222,6 +260,7 @@ export const config: SubscriberConfig = { event: "rayo_sms.status_updated" };
 | `not_delivered`    | Sent out, but not delivered.                         |
 | `unknown_delivery` | Sent out, but whether it was delivered is not known. |
 | `failure`          | Every attempt to send it failed.                     |
+| `processing_error` | It could not be processed, and was not sent.         |
 
 ### Looking a status up
 
@@ -239,7 +278,7 @@ const { data } = await query.graph({
 });
 ```
 
-There is nothing to find until the first callback arrives.
+There is nothing to find until Rayo SMS reports the first status.
 
 ## Support
 

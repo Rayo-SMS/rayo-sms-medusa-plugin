@@ -20,8 +20,11 @@ npm ci
 │   └── release.yml             # Publishes to npm when a GitHub Release is published
 ├── integration-tests/          # Run the built plugin in Medusa's Notification Module, and in a small store
 ├── src/
-│   ├── admin/                  # Empty: Medusa's build needs the folder
+│   ├── admin/                  # The SMS page, and the boxes on the order pages
+│   ├── api/admin/rayo-sms/     # What the admin screens read
 │   ├── api/hooks/rayo-sms/     # Takes the delivery status callbacks
+│   ├── jobs/                   # Asks for the statuses that no callback brought
+│   ├── lib/                    # What the routes and the job share
 │   ├── modules/rayo-sms/       # Checks the callbacks' signature and stores the statuses
 │   └── providers/rayo-sms/
 │       ├── index.ts            # Registers the provider with Medusa
@@ -40,7 +43,7 @@ npm test
 ```
 
 No test sends an SMS: they all use the local stand-in for the API. The integration tests also need a PostgreSQL server,
-where they create a database of their own:
+where they create a database of their own and copy it before every test, which takes long on a busy disk:
 
 ```bash
 docker run -d --rm --name rayo-sms-test-db -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55432:5432 postgres:17
