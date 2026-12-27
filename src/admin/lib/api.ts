@@ -2,7 +2,7 @@ import Medusa from "@medusajs/js-sdk";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 /** Calls the store as the signed-in admin user, with the same settings as Medusa's own pages. */
-const sdk = new Medusa({
+export const sdk = new Medusa({
   baseUrl: __BACKEND_URL__ ?? "/",
   auth: {
     type: __AUTH_TYPE__ ?? "session",
