@@ -12,7 +12,7 @@ vi.mock("@medusajs/framework/http", async (original) => ({
 function permissionsOf(method: string, path: string): unknown[] {
   return (middlewares.routes as MiddlewareRoute[])
     .filter(({ matcher, methods }) => {
-      const pattern = String(matcher).replace("*", ".+").replace(":message", "[^/]+");
+      const pattern = String(matcher).replace("*", ".+").replace(/:\w+/g, "[^/]+");
       return (
         new RegExp(`^${pattern}$`).test(path) &&
         (!methods || (methods as string[]).includes(method))
@@ -35,6 +35,12 @@ describe("the permissions of the admin routes, in a store with roles", () => {
     ["POST", "settings/messages/placed", [READ, "store:update"]],
     ["DELETE", "settings/messages/placed", [READ, "store:update"]],
     ["POST", "test-sms", [READ, "notification:create"]],
+    ["GET", "sending", [READ]],
+    ["POST", "cost", [READ]],
+    ["POST", "messages", [READ, "notification:create"]],
+    ["POST", "messages/noti_1/cancel", [READ, "notification:create"]],
+    ["GET", "orders/order_1/recipient", [READ, "order:read"]],
+    ["GET", "customers/cus_1/recipient", [READ, "customer:read"]],
   ])("%s %s", (method, path, permissions) => {
     expect(permissionsOf(method, `/admin/rayo-sms/${path}`)).toEqual(permissions);
   });

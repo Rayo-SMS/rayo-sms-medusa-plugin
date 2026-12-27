@@ -1,6 +1,8 @@
+import type { Sms } from "./api";
+
 export interface StatusView {
   label: string;
-  color: "green" | "red" | "orange" | "blue" | "grey";
+  color: "green" | "red" | "orange" | "blue" | "purple" | "grey";
   /** What the label alone does not say. */
   hint?: string;
 }
@@ -36,14 +38,28 @@ const VIEWS: Record<string, StatusView> = {
     color: "grey",
     hint: "Rayo SMS accepted it. Its status is not known yet.",
   },
+  scheduled: {
+    label: "Scheduled",
+    color: "purple",
+    hint: "It goes out at this time, or up to 5 minutes later.",
+  },
+  canceled: { label: "Canceled", color: "grey", hint: "It was canceled before it went out." },
   pending: IN_PROGRESS,
   new: IN_PROGRESS,
   temp_locked: IN_PROGRESS,
   error: { ...IN_PROGRESS, hint: "There was a temporary error. Rayo SMS tries again." },
 };
 
-/** Returns how to show a status, also one that a later version of the API may add. */
-export function statusView(status: string): StatusView {
+/** Returns how to show the status of an SMS, also one that a later version of the API may add. */
+export function statusView({ status, send_at }: Pick<Sms, "status" | "send_at">): StatusView {
+  if (status === "no_sms" && send_at) {
+    return {
+      ...NOT_SENT,
+      hint:
+        "Rayo SMS sent nothing at the scheduled time. Someone may have canceled it in the Rayo " +
+        "SMS web application.",
+    };
+  }
   return VIEWS[status] ?? { label: status, color: "grey" };
 }
 
@@ -54,5 +70,7 @@ export const STATUS_FILTERS = [
   { label: "Not delivered", value: "not_delivered" },
   { label: "Unknown", value: "unknown_delivery" },
   { label: "Not sent or failed", value: "failure,processing_error,send_failed" },
+  { label: "Scheduled", value: "scheduled" },
+  { label: "Canceled", value: "canceled" },
   { label: "No status", value: "accepted,pending" },
 ];

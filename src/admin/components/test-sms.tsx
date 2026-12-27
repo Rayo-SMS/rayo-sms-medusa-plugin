@@ -1,6 +1,8 @@
 import { Button, Hint, Input, Label, Select, Text } from "@medusajs/ui";
 import { useId, useState } from "react";
-import { formatCost, usePreview, useSendTest } from "../lib/settings";
+import { formatCost } from "../lib/cost";
+import { isFullNumber } from "../lib/numbers";
+import { usePreview, useSendTest } from "../lib/settings";
 
 interface TestSmsProps {
   message: string;
@@ -17,7 +19,7 @@ export function TestSms({ message, texts, simulate }: TestSmsProps) {
   const send = useSendTest();
 
   const { language, text } = texts[Number(chosen)] ?? texts[0]!;
-  const isNumber = /^\+[1-9][\d\s().\-/]{6,}$/.test(to.trim());
+  const isNumber = isFullNumber(to);
   const example = { message, language, text, ...(isNumber && { to: to.trim() }) };
   const { preview, isOld } = usePreview(example);
   const canSend = isNumber && !isOld && !!preview?.text && !send.isPending;

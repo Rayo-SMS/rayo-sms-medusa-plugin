@@ -6,13 +6,15 @@ import {
   validateAndTransformQuery,
 } from "@medusajs/framework/http";
 import { PolicyOperation } from "@medusajs/framework/utils";
-import { generalSettingsBody, messageSettingsBody, previewBody, testSmsBody } from "./body-schemas";
+import {
+  costBody,
+  generalSettingsBody,
+  messageSettingsBody,
+  previewBody,
+  sendSmsBody,
+  testSmsBody,
+} from "./body-schemas";
 import { listSmsQuery } from "./query-schemas";
-
-const mayReadNotifications = authorize({
-  resource: "notification",
-  operation: PolicyOperation.read,
-}) as MiddlewareFunction;
 
 // The settings decide what the store sends, so reading its SMS is not enough to change them.
 const mayChangeSettings = authorize({
@@ -25,6 +27,9 @@ const maySend = authorize({
   operation: PolicyOperation.create,
 }) as MiddlewareFunction;
 
+const mayRead = (resource: "notification" | "order" | "customer") =>
+  authorize({ resource, operation: PolicyOperation.read }) as MiddlewareFunction;
+
 export default defineMiddlewares({
   routes: [
     {
@@ -36,12 +41,38 @@ export default defineMiddlewares({
     {
       // The SMS are notifications, so in a store with roles they need the same permission.
       matcher: "/admin/rayo-sms/*",
-      middlewares: [mayReadNotifications],
+      middlewares: [mayRead("notification")],
     },
     {
       matcher: "/admin/rayo-sms/messages",
       methods: ["GET"],
       middlewares: [validateAndTransformQuery(listSmsQuery, {})],
+    },
+    {
+      matcher: "/admin/rayo-sms/messages",
+      methods: ["POST"],
+      middlewares: [maySend, validateAndTransformBody(sendSmsBody)],
+    },
+    {
+      matcher: "/admin/rayo-sms/messages/:id/cancel",
+      methods: ["POST"],
+      middlewares: [maySend],
+    },
+    {
+      matcher: "/admin/rayo-sms/cost",
+      methods: ["POST"],
+      middlewares: [validateAndTransformBody(costBody)],
+    },
+    {
+      // They return the mobile number of a customer.
+      matcher: "/admin/rayo-sms/orders/:id/recipient",
+      methods: ["GET"],
+      middlewares: [mayRead("order")],
+    },
+    {
+      matcher: "/admin/rayo-sms/customers/:id/recipient",
+      methods: ["GET"],
+      middlewares: [mayRead("customer")],
     },
     {
       matcher: "/admin/rayo-sms/settings/*",

@@ -317,6 +317,14 @@ medusaIntegrationTestRunner({
         expect(sent()).toHaveLength(1);
       });
 
+      it("sends nothing else from the admin, unless medusa-config.ts turns it on", async () => {
+        expect((await call("GET", "sending")).body.enabled).toBe(false);
+        const { status, body } = await call("POST", "messages", { to: CUSTOMER, text: "Hello" });
+        expect(status).toBe(400);
+        expect(body.message).toContain("'sendFromAdmin'");
+        expect(api.requests).toHaveLength(0);
+      });
+
       it("tells the log which settings of medusa-config.ts are not used", async () => {
         const warn = vi.spyOn(getContainer().resolve(ContainerRegistrationKeys.LOGGER), "warn");
         const run = () =>

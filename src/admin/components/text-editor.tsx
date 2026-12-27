@@ -1,7 +1,8 @@
 import { Badge, clx, Hint, IconButton, Label, Text, Textarea } from "@medusajs/ui";
 import { Trash } from "@medusajs/icons";
 import { useId, useRef } from "react";
-import { formatCost, usePreview } from "../lib/settings";
+import { formatCost } from "../lib/cost";
+import { usePreview } from "../lib/settings";
 
 interface TextEditorProps {
   label: string;

@@ -2,7 +2,7 @@
 
 The official [Medusa](https://medusajs.com) plugin for sending SMS notifications through the Rayo SMS Gateway API. It
 adds a provider to Medusa's Notification Module, tells your customers and your team about their orders, follows each SMS
-until it is delivered, and shows your SMS in the Medusa admin. It is built on
+until it is delivered, and lets you see and send SMS in the Medusa admin. It is built on
 [`@rayo-sms/sdk`](https://www.npmjs.com/package/@rayo-sms/sdk).
 
 ## Requirements
@@ -103,6 +103,24 @@ await notifications.createNotifications({
 Medusa stores the API's request id as the notification's `external_id`. The notification's own `id` is sent to the API
 as the client request id, so you can find the SMS from either side.
 
+### Sending later
+
+Give the time in `provider_data.send_at`, with its offset from UTC:
+
+```ts
+await notifications.createNotifications({
+  to: "+306900000001",
+  channel: "sms",
+  template: "pickup-reminder",
+  content: { text: "Your order waits for you at our shop." },
+  provider_data: { send_at: "2027-01-15T09:30:00+02:00" },
+});
+```
+
+- **The time** must be more than 5 minutes from now. The SMS goes out then, or up to 5 minutes later.
+- **`external_id`** is `schedule:` and the id of the schedule, because the SMS gets its request id only when it goes out.
+- **To cancel it,** use the SMS page in the [admin](#your-sms-in-the-admin).
+
 ### Templates
 
 Instead of writing each text in your code, you can keep them in the `templates` option, under names you choose:
@@ -149,6 +167,8 @@ Medusa's `idempotency_key`: creating a notification again with the key of a fail
 Rayo SMS does not send the same text to the same number twice within 6 hours. Medusa still shows `success`, but no
 second SMS goes out and no delivery status arrives for it. Use a different text when you test.
 
+This does not hold for an SMS that is sent [later](#sending-later).
+
 ## Your SMS in the admin
 
 Add the plugin to `plugins` in `medusa-config.ts`, next to the provider that you have already set up in `modules`:
@@ -169,19 +189,44 @@ Then create the plugin's tables with `npx medusa db:migrate`, and restart the st
 - **Your balance,** on the SMS page, and a warning there and under the order list when your credits are low. You can move the
   boxes with Medusa's own layout editor.
 - **The settings of the order messages,** under **Settings → Rayo SMS**. See [The settings page](#the-settings-page).
+- **Sending,** if you turn it on. See [Sending from the admin](#sending-from-the-admin).
 
 These screens use the API key of the provider. The texts of your SMS come from Rayo SMS each time a page opens, and a text
 that Rayo SMS has masked shows as "Masked".
 
-| Option                  | Description                                                                                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| `lowCreditThreshold`    | The admin warns when your account has fewer credits than this. Default: `100`. Use `0` for no warning. |
-| `callbackSigningSecret` | The signing secret of the callback that points to your store. See [Delivery status](#delivery-status). |
-| `orderMessages`         | The SMS to send when something happens to an order. See [Order messages](#order-messages).             |
+| Option                  | Description                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `lowCreditThreshold`    | The admin warns when your account has fewer credits than this. Default: `100`. Use `0` for no warning.                 |
+| `callbackSigningSecret` | The signing secret of the callback that points to your store. See [Delivery status](#delivery-status).                 |
+| `sendFromAdmin`         | `true` to let admin users write and send SMS. Default: `false`. See [Sending from the admin](#sending-from-the-admin). |
+| `orderMessages`         | The SMS to send when something happens to an order. See [Order messages](#order-messages).                             |
 
 In a store that uses Medusa's roles, the screens need the permission to read notifications. To change the settings, a user
-also needs the permission to update the store, and to send a test SMS, the one to create notifications. In a store without
-roles, every admin user can do both.
+also needs the permission to update the store, and to send or cancel an SMS, the one to create notifications. In a store
+without roles, every admin user can do all of it.
+
+### Sending from the admin
+
+With `sendFromAdmin: true`, admin users can write an SMS to one mobile number:
+
+- **Send SMS** is on the SMS page, on the page of an order and on the page of a customer. On the last two, the form
+  already has the customer's mobile number. While you write, it shows the length and the cost.
+- **Later** sends the SMS at a time that you choose, more than 5 minutes from now. Until then, it is in the list as
+  "Scheduled", and **Cancel** stops it.
+- **Resend** opens the form with the number and the text of an earlier SMS, and tells you when that one may have arrived.
+  An SMS that Rayo SMS did not accept has no text in the list, so write it again.
+- **The page of a customer** also has the SMS that your store sent to their mobile number.
+
+> **Every admin user can then send SMS, which use your credits,** unless your store uses Medusa's roles. That is why it is
+> off by default. Even when it is off, admin users can send a test SMS from [the settings page](#the-settings-page), and
+> cancel an SMS that your own code scheduled.
+
+- **The same text to the same number** is refused within 6 hours, because Rayo SMS would not send it. Change the text, or
+  send it later.
+- **An SMS that you cancel in the Rayo SMS web application** stays "Scheduled" in your store until its time passes. Then
+  it shows as "Not sent".
+- **The store keeps the text of a scheduled SMS** until it goes out, and also if it never does. From then on, the text
+  comes from Rayo SMS, like all the others.
 
 ## Order messages
 

@@ -19,6 +19,8 @@ export interface Sms {
   error_description: string | null;
   status_updated_at: string | null;
   created_at: string;
+  /** When a scheduled SMS goes out. */
+  send_at: string | null;
   text: string | null;
   text_masked: boolean;
 }
@@ -39,11 +41,12 @@ export interface SmsQuery {
   date_to?: string;
 }
 
-export function useSms(query: SmsQuery) {
+export function useSms(query: SmsQuery, enabled = true) {
   return useQuery({
     queryKey: ["rayo-sms", "messages", query],
     queryFn: () => sdk.client.fetch<SmsPage>("/admin/rayo-sms/messages", { query: { ...query } }),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

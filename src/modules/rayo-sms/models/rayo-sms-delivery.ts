@@ -8,7 +8,10 @@ export const RayoSmsDelivery = model.define("rayo_sms_delivery", {
   id: model.id({ prefix: "rsmsd" }).primaryKey(),
   /** The API's id of the SMS, its `internalSmsOutDeliveryId`. */
   message_id: model.text().unique(),
-  /** The API's id of the request that sent it, which is the notification's `external_id` too. */
+  /**
+   * The API's id of the request that sent it. It is the notification's `external_id` too, unless
+   * the SMS was scheduled.
+   */
   request_id: model.text().nullable(),
   /** The Medusa notification that the SMS was sent for. */
   notification_id: model.text().index(),

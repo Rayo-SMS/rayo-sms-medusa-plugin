@@ -12,6 +12,7 @@ module.exports = defineConfig({
       resolve: "@rayo-sms/medusa-plugin",
       options: {
         callbackSigningSecret: process.env.RAYO_SMS_CALLBACK_SIGNING_SECRET,
+        sendFromAdmin: process.env.RAYO_SMS_SEND_FROM_ADMIN === "true",
         orderMessages: JSON.parse(process.env.RAYO_SMS_ORDER_MESSAGES ?? "{}"),
       },
     },
