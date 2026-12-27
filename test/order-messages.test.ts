@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { cleanName, customerNumber, type OrderDetails } from "../src/lib/order-details";
 import { languageOf, orderText } from "../src/lib/order-text";
-import { ORDER_MESSAGES, orderMessagesOf } from "../src/modules/rayo-sms/order-messages";
+import {
+  activeMessages,
+  checkOrderMessagesOption,
+  ORDER_MESSAGES,
+  orderSettingsOf,
+} from "../src/modules/rayo-sms/order-messages";
 import { CUSTOMER_TEXTS, TEAM_TEXTS } from "../src/modules/rayo-sms/order-texts";
 
 const TEAM = "+306900000009";
+/** What a store with this option sends, after the check at its start. */
+function orderMessagesOf(options: { orderMessages?: unknown } | undefined) {
+  checkOrderMessagesOption(options);
+  return activeMessages(orderSettingsOf(options));
+}
 const optionsOf = (orderMessages: unknown) => orderMessagesOf({ orderMessages });
 
 const ORDER: OrderDetails = {
@@ -74,8 +84,8 @@ describe("the option 'orderMessages'", () => {
     [{ placed: { to: "me" } }, "'orderMessages.placed.to' must be 'customer', 'team' or 'both'"],
     [{ placed: { to: "both" } }, "'orderMessages.teamNumbers' needs a mobile number"],
     [{ language: "el-GR" }, "'orderMessages.language' must be the code of a language"],
-    [{ placed: { text: { "el-GR": "Hi" } } }, "text.el-GR' is not the code of a language"],
-    [{ placed: { text: " " } }, "'en' must be a text that is not empty."],
+    [{ placed: { text: { "el-GR": "Hi" } } }, "text.el-GR' must be the code of a language"],
+    [{ placed: { text: " " } }, "placed.text.en' must be a text that is not empty."],
     [{ placed: { text: "{{order.display_id}" } }, "malformed placeholder"],
     [{ placed: { text: "{{tracking.number}}" } }, "unknown placeholder {{tracking.number}}"],
     [{ shipped: { text: "Hi [[{{tracking.number}}" } }, "malformed optional part"],
@@ -92,6 +102,47 @@ describe("the option 'orderMessages'", () => {
       expect(refuse).not.toThrow(TEAM);
     },
   );
+});
+
+describe("what was saved on the settings page", () => {
+  const saved = { enabled: true, to: "customer", text: { en: "Hi" }, teamText: "" } as const;
+  const orderMessages = { teamNumbers: [TEAM], placed: { to: "both" as const }, shipped: true };
+
+  it("replaces that message only", () => {
+    const { texts } = activeMessages(orderSettingsOf({ orderMessages }, { placed: saved }));
+    expect(texts).toEqual({
+      placed: { customer: { en: "Hi" } },
+      shipped: { customer: CUSTOMER_TEXTS.shipped },
+    });
+  });
+
+  it("turns off a message that medusa-config.ts has on", () => {
+    const off = { ...saved, enabled: false };
+    expect(
+      Object.keys(activeMessages(orderSettingsOf({ orderMessages }, { placed: off })).texts),
+    ).toEqual(["shipped"]);
+  });
+
+  it("gives the texts of medusa-config.ts in the language that was saved", () => {
+    const general = { language: "el", teamNumbers: [TEAM] };
+    const { texts } = activeMessages(orderSettingsOf({ orderMessages }, { general }));
+    expect(texts.placed?.team).toEqual({ el: TEAM_TEXTS.placed.el });
+  });
+
+  it("holds back only the message that a later change of medusa-config.ts breaks", () => {
+    // The team's numbers were in medusa-config.ts when the message was saved, and are gone.
+    const { texts, problems } = activeMessages(
+      orderSettingsOf(
+        { orderMessages: { shipped: true } },
+        { placed: { ...saved, to: "team", teamText: "Hi" } },
+      ),
+    );
+    expect(Object.keys(texts)).toEqual(["shipped"]);
+    expect(problems).toEqual({
+      placed:
+        "The list of the team's numbers needs a mobile number, because 'placed' goes to the team.",
+    });
+  });
 });
 
 describe("the plugin's own texts", () => {

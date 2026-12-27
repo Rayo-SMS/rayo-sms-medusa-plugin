@@ -2,41 +2,41 @@ import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { RayoSmsError } from "@rayo-sms/sdk";
 import { rayoSmsClients } from "../lib/clients";
-import type { OrderDetails } from "../lib/order-details";
+import { EXAMPLE_ORDER } from "../lib/example-order";
 import { orderText } from "../lib/order-text";
 import { RAYO_SMS_MODULE } from "../modules/rayo-sms";
 import type { RayoSmsModuleService } from "../modules/rayo-sms/service";
 
-/** Values of an ordinary length, because the texts are measured before there is an order. */
-const EXAMPLE: OrderDetails = {
-  id: "example",
-  subjectId: "example",
-  displayId: "1234",
-  locale: null,
-  noNotification: false,
-  currencyCode: "eur",
-  total: 123.45,
-  addresses: [{ first_name: "Alexandra" }],
-  tracking: { number: "1234567890", url: "https://example.com/track/1234567890" },
-  refundAmount: 123.45,
-};
-
-/** Writes to the log how long each order message is and what it costs. Nothing is sent. */
+/**
+ * Writes to the log how long each order message is and what it costs, and which settings of
+ * `medusa-config.ts` are not used. Nothing is sent.
+ */
 export default async function logOrderMessageCosts(container: MedusaContainer): Promise<void> {
-  const { texts } = await container
-    .resolve<RayoSmsModuleService>(RAYO_SMS_MODULE)
-    .getOrderMessages();
+  const settings = container.resolve<RayoSmsModuleService>(RAYO_SMS_MODULE);
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
+  const { saved, configured } = await settings.getOrderSettings();
+  const replaced = configured.filter((key) => saved.includes(key));
+  if (replaced.length > 0) {
+    logger.warn(
+      `Rayo SMS: 'orderMessages' in medusa-config.ts is not used for ${replaced.join(", ")}, ` +
+        "because it was saved on the settings page in the admin.",
+    );
+  }
+
+  const { texts, problems } = await settings.getOrderMessages();
+  for (const [message, problem] of Object.entries(problems)) {
+    logger.error(`Rayo SMS: the message '${message}' is on but cannot be sent. ${problem}`);
+  }
+
   const [client] = rayoSmsClients(container).values();
   if (!client) return;
-
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   for (const [message, byAudience] of Object.entries(texts)) {
     for (const [audience, byLanguage] of Object.entries(byAudience)) {
       for (const [language, text] of Object.entries(byLanguage)) {
         const name = `'${message}' to the ${audience} in '${language}'`;
         try {
           const { characters, parts, credits } = await client.previewSms({
-            smsBody: orderText(text, language, EXAMPLE),
+            smsBody: orderText(text, language, EXAMPLE_ORDER),
           });
           logger.info(
             `Rayo SMS: ${name} has about ${characters} characters, ${parts} SMS part(s), and costs ` +

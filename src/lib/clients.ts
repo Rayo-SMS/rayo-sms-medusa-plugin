@@ -29,6 +29,11 @@ export function rayoSmsChannel(container: MedusaContainer): string | undefined {
   return rayoSmsProviders(container)[0]?.options.channels?.[0];
 }
 
+/** Whether the store only simulates its SMS. */
+export function rayoSmsSimulates(container: MedusaContainer): boolean {
+  return rayoSmsProviders(container)[0]?.options.simulate ?? false;
+}
+
 /**
  * Returns an API client for each Rayo SMS provider in `medusa-config.ts`, by the provider's id,
  * which Medusa stores with every notification. This way merchants give their API key only once.

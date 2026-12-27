@@ -1,7 +1,7 @@
 import { Module } from "@medusajs/framework/utils";
 import type { LoaderOptions } from "@medusajs/framework/types";
 import { lowCreditThresholdOf, signingSecretsOf, type RayoSmsPluginOptions } from "./options";
-import { orderMessagesOf } from "./order-messages";
+import { checkOrderMessagesOption } from "./order-messages";
 import { RayoSmsModuleService } from "./service";
 
 /** The name to resolve the module's service by, from Medusa's container. */
@@ -11,7 +11,7 @@ export const RAYO_SMS_MODULE = "rayoSms";
 async function checkOptions({ options }: LoaderOptions<RayoSmsPluginOptions>): Promise<void> {
   signingSecretsOf(options);
   lowCreditThresholdOf(options);
-  orderMessagesOf(options);
+  checkOrderMessagesOption(options);
 }
 
 export default Module(RAYO_SMS_MODULE, { service: RayoSmsModuleService, loaders: [checkOptions] });

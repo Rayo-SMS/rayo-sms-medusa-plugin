@@ -18,8 +18,7 @@ export function templatesProblem(templates: unknown): string | undefined {
     if (typeof text !== "string" || text.trim() === "") {
       return `the template '${name}' must be a text that is not empty.`;
     }
-    // Braces that are left over belong to a placeholder that would be sent to customers as it is.
-    if (/\{\{|\}\}/.test(text.replace(PLACEHOLDER, ""))) {
+    if (hasMalformedPlaceholder(text)) {
       return `the template '${name}' has a malformed placeholder. Write them as {{name}} or {{order.name}}.`;
     }
   }
@@ -40,6 +39,11 @@ export function renderTemplate(text: string, data: unknown): string {
     if (typeof value === "string" || Number.isFinite(value)) return String(value);
     throw new MissingValueError(path);
   });
+}
+
+/** Whether braces are left over: they belong to a placeholder that customers would get as it is. */
+export function hasMalformedPlaceholder(text: string): boolean {
+  return /\{\{|\}\}/.test(text.replace(PLACEHOLDER, ""));
 }
 
 /** Returns the names of the text's placeholders. */

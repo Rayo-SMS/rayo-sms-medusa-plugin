@@ -160,7 +160,7 @@ module.exports = defineConfig({
 });
 ```
 
-Then create the plugin's table with `npx medusa db:migrate`, and restart the store. The admin gets:
+Then create the plugin's tables with `npx medusa db:migrate`, and restart the store. The admin gets:
 
 - **An SMS page,** with every SMS that your store sent, its text and its delivery status. You can filter it by status and
   date, and search it by mobile number. SMS that your account sends from other systems are not in it.
@@ -168,9 +168,10 @@ Then create the plugin's table with `npx medusa db:migrate`, and restart the sto
   [Sending an SMS](#sending-an-sms)).
 - **Your balance,** on the SMS page, and a warning there and under the order list when your credits are low. You can move the
   boxes with Medusa's own layout editor.
+- **The settings of the order messages,** under **Settings → Rayo SMS**. See [The settings page](#the-settings-page).
 
-Nothing in these screens sends an SMS or changes a setting. They use the API key of the provider. The texts are not stored
-in Medusa: the plugin asks Rayo SMS for them when a page opens, and a text that Rayo SMS has masked shows as "Masked".
+These screens use the API key of the provider. The texts of your SMS come from Rayo SMS each time a page opens, and a text
+that Rayo SMS has masked shows as "Masked".
 
 | Option                  | Description                                                                                            |
 | ----------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -178,12 +179,15 @@ in Medusa: the plugin asks Rayo SMS for them when a page opens, and a text that 
 | `callbackSigningSecret` | The signing secret of the callback that points to your store. See [Delivery status](#delivery-status). |
 | `orderMessages`         | The SMS to send when something happens to an order. See [Order messages](#order-messages).             |
 
-In a store that uses Medusa's roles, the screens need the permission to read notifications.
+In a store that uses Medusa's roles, the screens need the permission to read notifications. To change the settings, a user
+also needs the permission to update the store, and to send a test SMS, the one to create notifications. In a store without
+roles, every admin user can do both.
 
 ## Order messages
 
-The plugin can send an SMS when something happens to an order. All of these messages are off until you turn them on, in
-the plugin's options (see [Your SMS in the admin](#your-sms-in-the-admin) for where they go):
+The plugin can send an SMS when something happens to an order. All of these messages are off until you turn them on. You
+can do that in the admin, on [the settings page](#the-settings-page), or in the plugin's options (see
+[Your SMS in the admin](#your-sms-in-the-admin) for where they go):
 
 ```ts
 plugins: [
@@ -267,6 +271,24 @@ One text without a language, `text: "..."`, goes to every customer.
   capitals without accents.
 
 A wrong option, such as an unknown placeholder, stops the store from starting.
+
+### The settings page
+
+In the admin, **Settings → Rayo SMS** has the same settings, for people who don't work with the code. While you write a
+text, you see it with example values, its length and its cost. **Send test** sends it to a mobile number of your choice,
+before you save it. In a store with `simulate` on, the test is simulated too.
+
+**What you save on the page replaces `orderMessages` in `medusa-config.ts`:**
+
+- **It replaces one part at a time:** the message that you saved, with its switch, recipients and texts, or the language
+  and the team's numbers. The rest still comes from `medusa-config.ts`.
+- **A later change in `medusa-config.ts` has no effect on a part that was saved.** The page marks these parts with
+  "Replaces medusa-config.ts", and the store's log names them when the store starts.
+- **Reset** deletes what was saved, and the part comes from `medusa-config.ts` again. A message that isn't there is off.
+
+A change on the page applies from the next order event, without a restart. If a later change in `medusa-config.ts` makes a
+saved message impossible to send, for example because the team has no numbers any more, that message is not sent, and the
+page and the store's log say why.
 
 ### What they cost
 

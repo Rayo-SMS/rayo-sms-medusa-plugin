@@ -30,16 +30,21 @@ export default async function sendOrderMessages({
   container,
 }: SubscriberArgs<{ id: string; no_notification?: boolean }>): Promise<void> {
   const message = MESSAGE_OF_EVENT[name];
-  const { language, teamNumbers, texts } = await container
+  const { language, teamNumbers, texts, problems } = await container
     .resolve<RayoSmsModuleService>(RAYO_SMS_MODULE)
     .getOrderMessages();
-  const { customer, team } = (message && texts[message]) ?? {};
-  if (!message || (!customer && !team)) return;
+  if (!message) return;
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
+  if (problems[message]) {
+    logger.error(`Rayo SMS: the message '${message}' was not sent. ${problems[message]}`);
+    return;
+  }
+  const { customer, team } = texts[message] ?? {};
+  if (!customer && !team) return;
 
   const order = await orderDetails(container, message, data.id);
   if (!order) return;
 
-  const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   const skip = (reason: string) =>
     logger.warn(`Rayo SMS: the message '${message}' of ${order.id} was not sent: ${reason}.`);
   const render = (byLanguage: Record<string, string>, code: string) => {
