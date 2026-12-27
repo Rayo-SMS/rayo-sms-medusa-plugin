@@ -11,6 +11,7 @@ import {
   generalSettingsBody,
   messageSettingsBody,
   previewBody,
+  senderSettingsBody,
   sendSmsBody,
   testSmsBody,
 } from "./body-schemas";
@@ -83,6 +84,11 @@ export default defineMiddlewares({
       matcher: "/admin/rayo-sms/settings/general",
       methods: ["POST"],
       middlewares: [validateAndTransformBody(generalSettingsBody)],
+    },
+    {
+      matcher: "/admin/rayo-sms/settings/sender",
+      methods: ["POST"],
+      middlewares: [validateAndTransformBody(senderSettingsBody)],
     },
     {
       matcher: "/admin/rayo-sms/settings/messages/:message",

@@ -19,7 +19,7 @@ const REPEAT_MS = 6 * 60 * 60_000;
  */
 export async function sendFromAdmin(
   container: MedusaContainer,
-  { to, text, send_at: sendAt, order_id: orderId, customer_id: customerId }: SendSmsBody,
+  { to, from, text, send_at: sendAt, order_id: orderId, customer_id: customerId }: SendSmsBody,
 ): Promise<{ id: string; simulated: boolean }> {
   const rayoSms = container.resolve<RayoSmsModuleService>(RAYO_SMS_MODULE);
   if (!(await rayoSms.canSendFromAdmin())) {
@@ -45,6 +45,7 @@ export async function sendFromAdmin(
 
   const id = await createSms(container, {
     to,
+    from,
     template: "admin-message",
     content: { text },
     ...(orderId && { resource_type: "order", resource_id: orderId }),

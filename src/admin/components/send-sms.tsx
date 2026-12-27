@@ -1,6 +1,7 @@
 import { Button, usePrompt } from "@medusajs/ui";
 import { useState } from "react";
 import type { Sms } from "../lib/api";
+import { useSenders } from "../lib/senders";
 import { type About, useCancelSms, useRecipient, useSending } from "../lib/sending";
 import { SendSmsDrawer } from "./send-sms-drawer";
 import { formatDate } from "./sms-cells";
@@ -11,6 +12,7 @@ export function SendSmsButton({ about = {} }: { about?: About }) {
   const { data: sending } = useSending();
   const isAboutSomeone = !!(about.order_id ?? about.customer_id);
   const recipient = useRecipient(about, !!sending?.enabled);
+  const senders = useSenders(!!sending?.enabled);
   if (!sending?.enabled) return null;
 
   const hasNoNumber = isAboutSomeone && recipient.data?.to === null;
@@ -21,8 +23,8 @@ export function SendSmsButton({ about = {} }: { about?: About }) {
         size="small"
         variant="secondary"
         className="shrink-0"
-        // The form starts with the number, so it waits for it.
-        disabled={isAboutSomeone && recipient.isLoading}
+        // The form starts with the number and the sender, so it waits for them.
+        disabled={(isAboutSomeone && recipient.isLoading) || senders.isLoading}
         onClick={() => setIsOpen(true)}
       >
         Send SMS
@@ -30,6 +32,7 @@ export function SendSmsButton({ about = {} }: { about?: About }) {
       {isOpen && (
         <SendSmsDrawer
           to={recipient.data?.to ?? ""}
+          senders={senders.data}
           about={about}
           notices={hasNoNumber ? ["No mobile number was found, so write it yourself."] : []}
           simulate={sending.simulate}
@@ -76,6 +79,7 @@ function CancelButton({ sms }: { sms: Sms }) {
 function ResendButton({ sms }: { sms: Sms }) {
   const [isOpen, setIsOpen] = useState(false);
   const { data: sending } = useSending();
+  const senders = useSenders(!!sending?.enabled);
   if (!sending?.enabled) return null;
   return (
     <>
@@ -84,6 +88,7 @@ function ResendButton({ sms }: { sms: Sms }) {
         size="small"
         variant="transparent"
         className="shrink-0"
+        disabled={senders.isLoading}
         onClick={() => setIsOpen(true)}
       >
         Resend
@@ -92,6 +97,8 @@ function ResendButton({ sms }: { sms: Sms }) {
         <SendSmsDrawer
           to={sms.to}
           text={sms.text ?? ""}
+          from={sms.from}
+          senders={senders.data}
           about={sms.order_id ? { order_id: sms.order_id } : {}}
           notices={resendNotices(sms)}
           simulate={sending.simulate}

@@ -15,6 +15,8 @@ export interface About {
 
 export interface NewSms extends About {
   to: string;
+  /** Without it, the default sender. */
+  from?: string;
   text: string;
   /** Without it, now. */
   send_at?: string;

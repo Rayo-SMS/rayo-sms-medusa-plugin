@@ -29,6 +29,8 @@ export interface SmsFilters {
 export interface SmsRow {
   id: string;
   to: string;
+  /** The sender, unless the store's code left it to the provider. */
+  from: string | null;
   provider_id: string;
   request_id: string | null;
   /** The schedule of an SMS that was sent for later. */
@@ -90,6 +92,7 @@ function smsColumns(container: MedusaContainer) {
   return [
     "n.id",
     "n.to",
+    "n.from",
     "n.provider_id",
     knex.raw(`${REQUEST_ID} AS request_id`),
     knex.raw(`${SCHEDULE_ID} AS schedule_id`),

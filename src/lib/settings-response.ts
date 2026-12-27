@@ -7,13 +7,16 @@ import {
   PLACEHOLDERS,
 } from "../modules/rayo-sms/order-messages";
 import type { RayoSmsModuleService } from "../modules/rayo-sms/service";
-import { rayoSmsSimulates } from "./clients";
+import { configuredSender, rayoSmsSimulates } from "./clients";
 
-/** Returns the settings of the order messages as the settings page reads them. */
+/** Returns the settings as the settings page reads them. */
 export async function settingsResponse(container: MedusaContainer) {
-  const { settings, saved, configured } = await container
-    .resolve<RayoSmsModuleService>(RAYO_SMS_MODULE)
-    .getOrderSettings();
+  const rayoSms = container.resolve<RayoSmsModuleService>(RAYO_SMS_MODULE);
+  const [{ settings, saved, configured }, savedSender] = await Promise.all([
+    rayoSms.getOrderSettings(),
+    rayoSms.getSavedSender(),
+  ]);
+  const senderOfConfig = configuredSender(container) ?? null;
   const origin = (key: string) => ({
     /** Whether it was saved on the page, and so replaces what `medusa-config.ts` has. */
     is_saved: saved.includes(key),
@@ -22,6 +25,13 @@ export async function settingsResponse(container: MedusaContainer) {
 
   return {
     simulate: rayoSmsSimulates(container),
+    sender: {
+      sender: savedSender ?? senderOfConfig,
+      /** What the store's own code sends from, and what a reset goes back to. */
+      configured_sender: senderOfConfig,
+      is_saved: savedSender !== undefined,
+      is_configured: senderOfConfig !== null,
+    },
     general: {
       language: settings.general.language,
       team_numbers: settings.general.teamNumbers,

@@ -8,6 +8,17 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+Choose the sender of your SMS in the Medusa admin.
+
+### Added
+
+- A **Sender** list in the form for sending an SMS, with the active and confirmed sender ids of your account. **Resend**
+  starts with the sender of the earlier SMS.
+- A default sender on the settings page, for the order messages, the test SMS and the SMS that you send from the admin.
+  Until somebody saves one, they go out from `sender` in `medusa-config.ts`, as before. SMS that your store's own code
+  sends still do, also after that.
+- A warning on the settings page and on the SMS page when the default sender is not active and confirmed any more.
+
 ## [0.6.0] - 2026-12-27
 
 Send an SMS from the Medusa admin, now or later.

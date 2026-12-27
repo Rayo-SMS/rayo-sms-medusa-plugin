@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { startFakeApi } from "../test/fake-api";
+import { startFakeApi, usableSenderIds } from "../test/fake-api";
 import { installPlugin } from "./install-plugin";
 
 const CUSTOMER = "+306900000001";
@@ -40,6 +40,7 @@ medusaIntegrationTestRunner({
       beforeEach(async () => {
         api.reset();
         api.answerPathWith("/v1/preview_sms", { status: 200, body: PREVIEW });
+        api.answerPathWith("/v1/sender_ids", usableSenderIds("Rayo", "MyShop", "+306900000005"));
         const key = await getContainer()
           .resolve(Modules.API_KEY)
           .createApiKeys({ title: "test", type: "secret", created_by: "test" });
@@ -61,7 +62,8 @@ medusaIntegrationTestRunner({
         (await call("GET", "settings")).body.messages.find(
           (one: { message: string }) => one.message === message,
         );
-      const sent = () => api.requests.filter(({ url }) => url !== "/v1/preview_sms");
+      const sent = () => api.requests.filter(({ url }) => url === "/v1/send_sms");
+      const senderOfSettings = async () => (await call("GET", "settings")).body.sender;
 
       /** Places an order, and returns the texts that go out for it. */
       async function placeOrder(count: number, locale?: string) {
@@ -177,6 +179,81 @@ medusaIntegrationTestRunner({
         await call("POST", "settings/messages/placed", { ...PLACED, to: "both" });
         expect(await placeOrder(2, "de")).toEqual(["Γεια <number>", "New <number>"]);
         expect(sent()[1]?.body.toMobileNumber).toBe("+306900000008");
+      });
+
+      it("lists the senders that an SMS can go out from, by name", async () => {
+        expect((await call("GET", "senders")).body).toEqual({
+          default_sender: "MyShop",
+          is_default_usable: true,
+          senders: ["+306900000005", "MyShop", "Rayo"],
+        });
+        const { searchParams } = new URL(api.requests[0]!.url!, "http://localhost");
+        expect(searchParams.get("usable")).toBe("true");
+
+        api.answerPathWith("/v1/sender_ids", usableSenderIds("MYSHOP"));
+        expect((await call("GET", "senders")).body.is_default_usable).toBe(true);
+        api.answerPathWith("/v1/sender_ids", usableSenderIds("Rayo"));
+        expect((await call("GET", "senders")).body.is_default_usable).toBe(false);
+      });
+
+      it("knows the default sender also when Rayo SMS does not answer", async () => {
+        const warn = vi.spyOn(getContainer().resolve(ContainerRegistrationKeys.LOGGER), "warn");
+        api.answerPathWith("/v1/sender_ids", { status: 503, body: {} });
+        expect(await call("GET", "senders")).toEqual({
+          status: 200,
+          body: { default_sender: "MyShop", is_default_usable: null, senders: null },
+        });
+        expect(warn).toHaveBeenCalledTimes(1);
+      });
+
+      it("sends from the default sender that was saved, except for the store's own code", async () => {
+        const ofConfig = {
+          sender: "MyShop",
+          configured_sender: "MyShop",
+          is_saved: false,
+          is_configured: true,
+        };
+        expect(await senderOfSettings()).toEqual(ofConfig);
+
+        // It is saved as the account has it.
+        const { status, body } = await call("POST", "settings/sender", { sender: " rayo " });
+        expect(status).toBe(200);
+        expect(body.sender).toEqual({ ...ofConfig, sender: "Rayo", is_saved: true });
+        expect((await call("GET", "senders")).body.default_sender).toBe("Rayo");
+
+        await placeOrder(1);
+        await call("POST", "test-sms", {
+          message: "placed",
+          language: "en",
+          text: "Hello",
+          to: CUSTOMER,
+        });
+        await getContainer()
+          .resolve(Modules.NOTIFICATION)
+          .createNotifications({
+            to: CUSTOMER,
+            channel: "sms",
+            template: "own",
+            content: { text: "Own" },
+          });
+        expect(sent().map((request) => request.body.fromLabel)).toEqual(["Rayo", "Rayo", "MyShop"]);
+
+        expect((await call("DELETE", "settings/sender")).body.sender).toEqual(ofConfig);
+        await placeOrder(1);
+        expect(sent()[0]?.body.fromLabel).toBe("MyShop");
+      });
+
+      it("does not save a sender that it cannot send from, or cannot check", async () => {
+        const unknown = await call("POST", "settings/sender", { sender: "Other" });
+        expect(unknown.status).toBe(400);
+        expect(unknown.body.message).toContain("not an active and confirmed sender id");
+        expect((await call("POST", "settings/sender", { sender: " " })).status).toBe(400);
+
+        api.answerPathWith("/v1/sender_ids", { status: 503, body: {} });
+        const unchecked = await call("POST", "settings/sender", { sender: "Rayo" });
+        expect(unchecked.status).toBe(400);
+        expect(unchecked.body.message).toContain("does not answer now");
+        expect((await senderOfSettings()).is_saved).toBe(false);
       });
 
       it("refuses a change that would stop a message that is on", async () => {
@@ -348,6 +425,8 @@ medusaIntegrationTestRunner({
         auth = { username: "nobody", password: "" };
         for (const [method, path] of [
           ["GET", "settings"],
+          ["GET", "senders"],
+          ["POST", "settings/sender"],
           ["POST", "settings/general"],
           ["DELETE", "settings/messages/placed"],
           ["POST", "preview"],

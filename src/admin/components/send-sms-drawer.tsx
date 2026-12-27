@@ -13,7 +13,9 @@ import {
 import { useId, useState } from "react";
 import { formatCost } from "../lib/cost";
 import { isFullNumber } from "../lib/numbers";
+import { senderChoice, type Senders } from "../lib/senders";
 import { type About, useCost, useSendSms } from "../lib/sending";
+import { SenderSelect } from "./sender-select";
 
 const MINUTE_MS = 60_000;
 
@@ -23,6 +25,10 @@ const SHORTEST_DELAY_MS = 5 * MINUTE_MS;
 interface SendSmsDrawerProps {
   to: string;
   text?: string;
+  /** The sender of the SMS that is sent again. */
+  from?: string | null;
+  /** `undefined` when they could not be loaded. The store then uses its default sender. */
+  senders: Senders | undefined;
   about: About;
   /** What the admin should know before sending. */
   notices: string[];
@@ -34,6 +40,8 @@ interface SendSmsDrawerProps {
 export function SendSmsDrawer({
   to: firstTo,
   text: firstText = "",
+  from: earlierFrom,
+  senders,
   about,
   notices,
   simulate,
@@ -42,6 +50,8 @@ export function SendSmsDrawer({
   const id = useId();
   const [to, setTo] = useState(firstTo);
   const [text, setText] = useState(firstText);
+  const choice = senders && senderChoice(senders, earlierFrom);
+  const [from, setFrom] = useState(choice?.first);
   const [isLater, setIsLater] = useState(false);
   const [sendAt, setSendAt] = useState<Date | null>(nextHour);
   const send = useSendSms(onClose);
@@ -49,7 +59,8 @@ export function SendSmsDrawer({
   const isNumber = isFullNumber(to);
   const cost = useCost(text.trim(), isNumber ? to.trim() : undefined);
   const isTooSoon = isLater && !!sendAt && sendAt.getTime() - Date.now() <= SHORTEST_DELAY_MS;
-  const canSend = isNumber && text.trim() !== "" && (!isLater || (!!sendAt && !isTooSoon));
+  const canSend =
+    isNumber && text.trim() !== "" && (!choice || !!from) && (!isLater || (!!sendAt && !isTooSoon));
 
   /** Changes the form, and takes away the error of what it had before. */
   function change(update: () => void) {
@@ -75,6 +86,20 @@ export function SendSmsDrawer({
                 <p key={notice}>{notice}</p>
               ))}
             </Alert>
+          )}
+          {choice && (
+            <div className="flex flex-col gap-y-2">
+              <Label htmlFor={`${id}-from`} size="small" weight="plus">
+                Sender
+              </Label>
+              <SenderSelect
+                id={`${id}-from`}
+                senders={choice.options}
+                value={from}
+                onChange={(value) => change(() => setFrom(value))}
+              />
+              {choice.notice && <Hint>{choice.notice}</Hint>}
+            </div>
           )}
           <div className="flex flex-col gap-y-2">
             <Label htmlFor={`${id}-to`} size="small" weight="plus">
@@ -158,6 +183,7 @@ export function SendSmsDrawer({
                 send.mutate({
                   ...about,
                   to: to.trim(),
+                  from,
                   text: text.trim(),
                   ...(isLater && sendAt && { send_at: sendAt.toISOString() }),
                 })

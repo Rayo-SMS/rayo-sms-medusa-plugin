@@ -29,6 +29,11 @@ export function rayoSmsChannel(container: MedusaContainer): string | undefined {
   return rayoSmsProviders(container)[0]?.options.channels?.[0];
 }
 
+/** Returns the sender that `medusa-config.ts` has, `undefined` when Rayo SMS is not set up. */
+export function configuredSender(container: MedusaContainer): string | undefined {
+  return rayoSmsProviders(container)[0]?.options.sender.trim();
+}
+
 /** Whether the store only simulates its SMS. */
 export function rayoSmsSimulates(container: MedusaContainer): boolean {
   return rayoSmsProviders(container)[0]?.options.simulate ?? false;
