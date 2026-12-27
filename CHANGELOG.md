@@ -15,6 +15,8 @@ in git (e.g. `v1.0.0`).
   and Rayo SMS refuses the number.
 - The store's log no longer gets the mobile number of a notification that Rayo SMS refuses because of its number. Rayo
   SMS now refuses an SMS to a number that is not valid, and its answer names the number.
+- The hint of "Not sent", in the admin, no longer mentions numbers that are not valid. Such an SMS shows as "Send
+  failed".
 
 ## [0.3.0] - 2026-12-27
 
