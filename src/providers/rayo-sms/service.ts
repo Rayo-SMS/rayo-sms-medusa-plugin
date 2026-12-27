@@ -11,7 +11,12 @@ import {
   RayoSmsError,
   type SendSmsResult,
 } from "@rayo-sms/sdk";
-import { MissingValueError, renderTemplate, templatesProblem, type Templates } from "./templates";
+import {
+  MissingValueError,
+  renderTemplate,
+  templatesProblem,
+  type Templates,
+} from "../../lib/templates";
 
 /** The provider's options in `medusa-config.ts`. */
 export interface RayoSmsOptions {

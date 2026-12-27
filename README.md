@@ -1,8 +1,8 @@
 # Rayo SMS plugin for Medusa
 
 The official [Medusa](https://medusajs.com) plugin for sending SMS notifications through the Rayo SMS Gateway API. It
-adds a provider to Medusa's Notification Module, follows each SMS until it is delivered, and shows your SMS in the
-Medusa admin. It is built on
+adds a provider to Medusa's Notification Module, tells your customers and your team about their orders, follows each SMS
+until it is delivered, and shows your SMS in the Medusa admin. It is built on
 [`@rayo-sms/sdk`](https://www.npmjs.com/package/@rayo-sms/sdk).
 
 ## Requirements
@@ -176,8 +176,107 @@ in Medusa: the plugin asks Rayo SMS for them when a page opens, and a text that 
 | ----------------------- | ------------------------------------------------------------------------------------------------------ |
 | `lowCreditThreshold`    | The admin warns when your account has fewer credits than this. Default: `100`. Use `0` for no warning. |
 | `callbackSigningSecret` | The signing secret of the callback that points to your store. See [Delivery status](#delivery-status). |
+| `orderMessages`         | The SMS to send when something happens to an order. See [Order messages](#order-messages).             |
 
 In a store that uses Medusa's roles, the screens need the permission to read notifications.
+
+## Order messages
+
+The plugin can send an SMS when something happens to an order. All of these messages are off until you turn them on, in
+the plugin's options (see [Your SMS in the admin](#your-sms-in-the-admin) for where they go):
+
+```ts
+plugins: [
+  {
+    resolve: "@rayo-sms/medusa-plugin",
+    options: {
+      orderMessages: {
+        language: "en",
+        teamNumbers: ["+306900000001"],
+        placed: { to: "both" },
+        shipped: true,
+      },
+    },
+  },
+],
+```
+
+| Message     | Sent when                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `placed`    | An order is placed, or a draft order becomes an order.                                       |
+| `shipped`   | A fulfillment is marked as shipped. An order that ships in parts gets an SMS for each.       |
+| `delivered` | A fulfillment is marked as delivered.                                                        |
+| `canceled`  | An order is cancelled. If that also returns the money, no `refunded` message is sent for it. |
+| `refunded`  | A payment is refunded, fully or in part.                                                     |
+
+`true` sends the plugin's own text to the customer. An object changes that:
+
+| Option     | Description                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `to`       | `"customer"`, `"team"` or `"both"`. Default: `"customer"`.                                          |
+| `text`     | Your own text for the customer: one for every order, or one for each language. See [Texts](#texts). |
+| `teamText` | Your own text for the team, in the same way.                                                        |
+
+Two options are for all the messages:
+
+| Option        | Description                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `language`    | The language of the team's SMS, and of orders whose own language has no text. Default: `"en"`.                  |
+| `teamNumbers` | The mobile numbers of your team, with `+` and the country code. Each gets an SMS of its own, with its own cost. |
+
+- **If your own code already sends an SMS for one of these events,** remove it before you turn the message on.
+  Otherwise your customers get two.
+- **The customer's number** is the phone of the shipping address, or of the billing address when that one has no valid
+  mobile number. A number without a country code is read as one of the address's country. With no valid mobile number,
+  nothing is sent and the store's log has a warning.
+- **Nothing goes to the customer** when the order, the shipment or the delivery was set not to notify them. The team
+  still gets its SMS.
+- **An SMS is never sent twice,** so one that failed is not tried again. The store's log has the error.
+
+### Texts
+
+The plugin has its own texts in English (`en`) and Greek (`el`), and picks the one in the order's language. To change
+one of them, or to add a language:
+
+```ts
+shipped: {
+  text: {
+    en: "MyShop: order {{order.display_id}} is on its way.[[ Track it: {{tracking.url}}]]",
+    de: "MyShop: Bestellung {{order.display_id}} ist unterwegs.",
+  },
+},
+```
+
+One text without a language, `text: "..."`, goes to every customer.
+
+| Placeholder               | Value                                                                   | In                     |
+| ------------------------- | ----------------------------------------------------------------------- | ---------------------- |
+| `{{order.display_id}}`    | The number of the order                                                 | Every text             |
+| `{{order.total}}`         | The total of the order with its currency, such as `€49.90`              | Every text             |
+| `{{customer.first_name}}` | The first name in the address                                           | Every text             |
+| `{{tracking.number}}`     | The tracking number                                                     | `shipped`, `delivered` |
+| `{{tracking.url}}`        | The tracking page, when its address starts with `http://` or `https://` | `shipped`, `delivered` |
+| `{{refund.amount}}`       | The amount of the refund with its currency                              | `refunded`             |
+
+- **`[[ ... ]]` marks a part that may be left out.** It is, when one of its placeholders has no value. Without the
+  brackets, the SMS is not sent and the store's log has a warning. Use them for the tracking number, the tracking page
+  and the first name, because not every order has them.
+- **The first name is cleaned,** because shoppers type it themselves: only letters, apostrophes and hyphens stay, up to
+  30 characters, so it cannot have a link in it.
+- **Greek and length:** an SMS of up to 70 characters keeps its Greek as you wrote it. In a longer one, Greek arrives in
+  capitals without accents.
+
+A wrong option, such as an unknown placeholder, stops the store from starting.
+
+### What they cost
+
+Within a minute after the store starts, its log has the length and the cost of each message that is on:
+
+```text
+Rayo SMS: 'shipped' to the customer in 'en' has about 56 characters, 1 SMS part(s), and costs about 1 credit(s) in your account's country.
+```
+
+It is an estimate, with example values of an ordinary length. Nothing is sent for it.
 
 ## Delivery status
 

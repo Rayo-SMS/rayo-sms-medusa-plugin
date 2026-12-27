@@ -23,13 +23,13 @@ npm ci
 │   ├── admin/                  # The SMS page, and the boxes on the order pages
 │   ├── api/admin/rayo-sms/     # What the admin screens read
 │   ├── api/hooks/rayo-sms/     # Takes the delivery status callbacks
-│   ├── jobs/                   # Asks for the statuses that no callback brought
-│   ├── lib/                    # What the routes and the job share
-│   ├── modules/rayo-sms/       # Checks the callbacks' signature and stores the statuses
-│   └── providers/rayo-sms/
-│       ├── index.ts            # Registers the provider with Medusa
-│       ├── service.ts          # Options, sending and error handling
-│       └── templates.ts        # Checks and fills the SMS templates
+│   ├── jobs/                   # Asks for the statuses that no callback brought, and logs what order messages cost
+│   ├── lib/                    # What the other folders share, such as the texts' placeholders
+│   ├── modules/rayo-sms/       # The plugin's options, the callbacks' signature and the stored statuses
+│   ├── providers/rayo-sms/
+│   │   ├── index.ts            # Registers the provider with Medusa
+│   │   └── service.ts          # Options, sending and error handling
+│   └── subscribers/            # Sends the order messages
 └── test/                       # Unit tests, and a local stand-in for the API
 ```
 
