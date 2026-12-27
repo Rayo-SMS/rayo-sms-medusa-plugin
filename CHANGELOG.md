@@ -13,6 +13,8 @@ in git (e.g. `v1.0.0`).
 - **An SMS to a country that Rayo SMS does not support could go to somebody else.** The plugin removed the leading `+`
   of a number, so Rayo SMS took a number such as `+33600000001` for one of your account's country. It now keeps the `+`,
   and Rayo SMS refuses the number.
+- The store's log no longer gets the mobile number of a notification that Rayo SMS refuses because of its number. Rayo
+  SMS now refuses an SMS to a number that is not valid, and its answer names the number.
 
 ## [0.3.0] - 2026-12-27
 
