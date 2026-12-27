@@ -1,4 +1,5 @@
 import { MedusaError } from "@medusajs/framework/utils";
+import type { OrderMessagesOptions } from "./order-messages";
 
 /** The plugin's options, in the `plugins` list of `medusa-config.ts`. */
 export interface RayoSmsPluginOptions {
@@ -9,6 +10,8 @@ export interface RayoSmsPluginOptions {
   callbackSigningSecret?: string | string[];
   /** The admin warns when your account has fewer credits than this. Defaults to 100. */
   lowCreditThreshold?: number;
+  /** The SMS to send when something happens to an order. All of them are off by default. */
+  orderMessages?: OrderMessagesOptions;
 }
 
 /** Returns the number of credits below which the admin warns. */

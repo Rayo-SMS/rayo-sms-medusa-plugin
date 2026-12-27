@@ -6,6 +6,9 @@ export type Templates = Record<string, string>;
 // A third brace on either side is a mistake: it would stay in the text.
 const PLACEHOLDER = /(?<!\{)\{\{\s*([\w-]+(?:\.[\w-]+)*)\s*\}\}(?!\})/g;
 
+/** A part of an order message that is left out when one of its values is missing. */
+const OPTIONAL_PART = /\[\[(.*?)\]\]/s;
+
 /** Returns what is wrong with the `templates` option, or `undefined` when it is fine. */
 export function templatesProblem(templates: unknown): string | undefined {
   if (typeof templates !== "object" || templates === null || Array.isArray(templates)) {
@@ -37,6 +40,44 @@ export function renderTemplate(text: string, data: unknown): string {
     if (typeof value === "string" || Number.isFinite(value)) return String(value);
     throw new MissingValueError(path);
   });
+}
+
+/** Returns the names of the text's placeholders. */
+export function placeholdersOf(text: string): string[] {
+  return [...text.matchAll(PLACEHOLDER)].map(([, path]) => path!);
+}
+
+/** Returns what is wrong with the text's optional parts, or `undefined` when they are fine. */
+export function optionalPartsProblem(text: string): string | undefined {
+  const pieces = text.split(OPTIONAL_PART);
+  // A bracket pair that is left over would be sent to customers as it is.
+  if (pieces.some((piece) => /\[\[|\]\]/.test(piece))) {
+    return "has a malformed optional part. Write it as [[ ... {{name}} ... ]]";
+  }
+  if (pieces.some((piece, index) => index % 2 === 1 && placeholdersOf(piece).length === 0)) {
+    return "has an optional part without a placeholder";
+  }
+  return undefined;
+}
+
+/**
+ * Fills the text like {@link renderTemplate}, and leaves out each `[[ ... ]]` that lacks a value.
+ *
+ * @throws {MissingValueError} If a placeholder outside the optional parts has no value.
+ */
+export function renderWithOptionalParts(text: string, data: unknown): string {
+  // `split` puts what is inside the brackets at the odd places.
+  return text
+    .split(OPTIONAL_PART)
+    .map((piece, index) => {
+      try {
+        return renderTemplate(piece, data);
+      } catch (error) {
+        if (index % 2 === 1 && error instanceof MissingValueError) return "";
+        throw error;
+      }
+    })
+    .join("");
 }
 
 export class MissingValueError extends Error {

@@ -8,6 +8,22 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+Ready-made order messages: tell your customers, your team or both when an order is placed, shipped, delivered, cancelled
+or refunded.
+
+### Added
+
+- The `orderMessages` option, which sends an SMS when something happens to an order. **Every message is off until you turn
+  it on**, so updating the plugin sends nothing new. The texts are in English and Greek, picked by the order's language,
+  and you can change them or add languages.
+- The store's log has the length and the estimated cost of each order message that is on, within a minute after the store
+  starts.
+
+### Changed
+
+- The plugin now needs version 0.4 of `@rayo-sms/sdk`, and `libphonenumber-js`, which reads the phone of an address with
+  its country. Your package manager installs both.
+
 ## [0.3.1] - 2026-12-27
 
 Mobile numbers of countries that Rayo SMS does not support are refused, and refused numbers stay out of the log.

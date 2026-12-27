@@ -6,7 +6,27 @@ import type { RayoSmsOptions } from "../providers/rayo-sms/service";
 const PROVIDER = "@rayo-sms/medusa-plugin/providers/rayo-sms";
 
 interface NotificationModuleConfig {
-  options?: { providers?: { resolve?: unknown; id?: string; options?: RayoSmsOptions }[] };
+  options?: {
+    providers?: {
+      resolve?: unknown;
+      id?: string;
+      options?: RayoSmsOptions & { channels?: string[] };
+    }[];
+  };
+}
+
+/** The Rayo SMS providers in `medusa-config.ts`: their ids and options. */
+function rayoSmsProviders(container: MedusaContainer) {
+  const { modules } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE);
+  const config = modules?.[Modules.NOTIFICATION] as NotificationModuleConfig | undefined;
+  return (config?.options?.providers ?? []).flatMap(({ resolve, id, options }) =>
+    resolve === PROVIDER && id && options ? [{ id, options }] : [],
+  );
+}
+
+/** Returns the notification channel that Rayo SMS sends for, `undefined` when it is not set up. */
+export function rayoSmsChannel(container: MedusaContainer): string | undefined {
+  return rayoSmsProviders(container)[0]?.options.channels?.[0];
 }
 
 /**
@@ -17,14 +37,10 @@ export function rayoSmsClients(
   container: MedusaContainer,
   settings?: Pick<RayoSmsClientOptions, "timeoutMs" | "maxRetries">,
 ): Map<string, RayoSmsClient> {
-  const { modules } = container.resolve(ContainerRegistrationKeys.CONFIG_MODULE);
-  const config = modules?.[Modules.NOTIFICATION] as NotificationModuleConfig | undefined;
-
-  const clients = new Map<string, RayoSmsClient>();
-  for (const { resolve, id, options } of config?.options?.providers ?? []) {
-    if (resolve !== PROVIDER || !id || !options) continue;
-    const { apiKey, baseUrl } = options;
-    clients.set(id, new RayoSmsClient({ apiKey, baseUrl, ...settings }));
-  }
-  return clients;
+  return new Map(
+    rayoSmsProviders(container).map(({ id, options: { apiKey, baseUrl } }) => [
+      id,
+      new RayoSmsClient({ apiKey, baseUrl, ...settings }),
+    ]),
+  );
 }
