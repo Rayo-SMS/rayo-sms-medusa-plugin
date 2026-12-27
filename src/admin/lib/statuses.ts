@@ -29,7 +29,7 @@ const VIEWS: Record<string, StatusView> = {
     color: "red",
     hint:
       "Rayo SMS accepted the request but sent nothing. It does not send the same text to the " +
-      "same number twice within 6 hours, or to a number that is not valid.",
+      "same number twice within 6 hours.",
   },
   accepted: {
     label: "Accepted",

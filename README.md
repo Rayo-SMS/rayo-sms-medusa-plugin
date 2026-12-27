@@ -91,9 +91,10 @@ await notifications.createNotifications({
 });
 ```
 
-- **`to`** is one mobile number. Spaces, dashes, dots, slashes, parentheses and a leading `+` are fine. A number without
-  a country code is read as one of your account's default country. Anything else, including a list of numbers, is
-  refused, so a shopper cannot make your store text several numbers from one phone field.
+- **`to`** is one mobile number. Spaces, dashes, dots, slashes, parentheses and a leading `+` are fine. Anything else,
+  including a list of numbers, is refused, so a shopper cannot make your store text several numbers from one phone field.
+  Write a number with its country code after `+` or `00`: Rayo SMS then refuses it when it does not support the country.
+  Any other number without the country code of a supported country is read as one of your account's country.
 - **`from`** is optional and replaces the `sender` option for this SMS.
 - **`template`** names the text to send when there is no `content.text`. See [Templates](#templates).
 - **`resource_type`** and **`resource_id`** are optional. With an order's id, the SMS also shows on the order's page in the

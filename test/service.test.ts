@@ -180,11 +180,11 @@ describe("send", () => {
   });
 
   it.each([
-    ["+30 690 000 0001", "306900000001"],
-    ["+30 (690) 000-0001", "306900000001"],
+    ["+30 690 000 0001", "+306900000001"],
+    ["(+30) 690-000-0001", "+306900000001"],
     ["0030 690.000.0001", "00306900000001"],
     ["690 000 0001", "6900000001"],
-  ])("removes the punctuation of %s", async (to, expected) => {
+  ])("removes the punctuation of %s, but not its +", async (to, expected) => {
     await provider().send(notification({ to }));
     expect(api.requests[0]?.body.toMobileNumber).toBe(expected);
   });
@@ -194,6 +194,9 @@ describe("send", () => {
     "306900000001,306900000002",
     "306900000001 306900000002",
     "306900000001\n306900000002",
+    "+306900000001+306900000002",
+    "306900000001+",
+    "+",
     "customer@example.com",
     "",
   ])("refuses %j, which is not a single number, without repeating it", async (to) => {
@@ -296,9 +299,37 @@ describe("send", () => {
     const error = await failureOf(provider().send(notification()));
 
     expect(error.type).toBe(MedusaError.Types.INVALID_DATA);
+    expect(error.message).toContain("From label is not yours");
     expect(error.message).not.toContain("may still have been sent");
     expect(api.requests).toHaveLength(1);
   });
+
+  it.each([
+    ["+33 6 00 00 00 01", "Recipients are invalid", "+33600000001"],
+    ["+33 6 00 00 00 01", "Recipients are invalid", "33 600 000 001"],
+    ["+33 6 00 00 00 01", "Another error", "0033600000001"],
+  ])(
+    "keeps the number %s out of the error when the API refuses it with '%s' and names %s",
+    async (to, title, named) => {
+      api.answerWith({
+        status: 422,
+        body: {
+          error: title,
+          result: {
+            resultCode: "0",
+            resultDescription: `ERROR: toMobileNumber has no mobile number that we can send to: ${named} (The country of the mobile number is not supported)`,
+          },
+        },
+      });
+      const error = await failureOf(provider().send(notification({ to })));
+
+      expect(error.type).toBe(MedusaError.Types.INVALID_DATA);
+      expect(error.message).toBe(
+        "Rayo SMS: the notification's 'to' is not a valid mobile number, or its country is not supported.",
+      );
+      expect(api.requests).toHaveLength(1);
+    },
+  );
 
   it.each([
     ["the connection drops", "hang up" as const],

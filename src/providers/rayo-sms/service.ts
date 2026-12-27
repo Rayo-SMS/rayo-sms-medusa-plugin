@@ -104,12 +104,13 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
    */
   async send(notification: StoredNotification): Promise<ProviderSendNotificationResultsDTO> {
     const smsBody = this.textOf(notification);
+    const toMobileNumber = toSingleMobileNumber(notification.to);
 
     let result: SendSmsResult;
     try {
       result = await this.client.sendSms({
         fromLabel: notification.from?.trim() || this.sender,
-        toMobileNumber: toSingleMobileNumber(notification.to),
+        toMobileNumber,
         smsBody,
         clientRequestId: notification.id,
         simulateSendFlag: this.simulate,
@@ -117,7 +118,7 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
         callbackId: this.callbackId,
       });
     } catch (error) {
-      throw toMedusaError(error, notification.id);
+      throw toMedusaError(error, notification.id, toMobileNumber);
     }
     return { id: result.smsServerRequestId ?? undefined };
   }
@@ -150,26 +151,38 @@ function createClient({ apiKey, baseUrl }: RayoSmsOptions): RayoSmsClient {
   return new RayoSmsClient({ apiKey, baseUrl });
 }
 
-/** The longest international number has 15 digits, after an optional `00`. */
-const SINGLE_NUMBER = /^\d{1,17}$/;
+/** The longest international number has 15 digits, after an optional `+` or `00`. */
+const SINGLE_NUMBER = /^\+?\d{1,17}$/;
 
 /**
  * Returns the one mobile number in `to`, without its punctuation.
+ *
+ * A leading `+` stays. Without it, the API would take a number of a country that it does not support
+ * for a national one, and could send the SMS to somebody else.
  *
  * The API reads `,` and `;` as separators between recipients. `to` often comes from a checkout
  * form, so a shopper could otherwise make the store send to as many numbers as they type.
  */
 function toSingleMobileNumber(to: string): string {
-  const digits = to.replace(/[\s().\-/]/g, "").replace(/^\+/, "");
-  if (!SINGLE_NUMBER.test(digits)) {
+  const number = to.replace(/[\s().\-/]/g, "");
+  if (!SINGLE_NUMBER.test(number)) {
     // The number itself stays out of the message: Medusa logs it.
     throw invalidData("the notification's 'to' must be a single mobile number.");
   }
-  return digits;
+  return number;
 }
 
-function toMedusaError(error: unknown, notificationId: string | undefined): unknown {
+function toMedusaError(
+  error: unknown,
+  notificationId: string | undefined,
+  toMobileNumber: string,
+): unknown {
   if (!(error instanceof RayoSmsError)) return error;
+  if (isAboutRecipient(error, toMobileNumber)) {
+    return invalidData(
+      "the notification's 'to' is not a valid mobile number, or its country is not supported.",
+    );
+  }
 
   // Only a 4xx answer, or input the SDK refused to send, rules a delivery out.
   const mayHaveBeenSent =
@@ -181,6 +194,16 @@ function toMedusaError(error: unknown, notificationId: string | undefined): unkn
     MedusaError.Types.UNEXPECTED_STATE,
     `Rayo SMS: ${error.message} The SMS may still have been sent: before sending it again, look it ` +
       `up by its client request id, ${notificationId ?? "which this notification does not have"}.`,
+  );
+}
+
+/** Whether the API refused the mobile number. Its message then names the number, and Medusa logs it. */
+function isAboutRecipient(error: RayoSmsError, toMobileNumber: string): boolean {
+  return (
+    error instanceof RayoSmsApiError &&
+    error.status === 422 &&
+    (error.error === "Recipients are invalid" ||
+      error.message.includes(toMobileNumber.replace("+", "")))
   );
 }
 
