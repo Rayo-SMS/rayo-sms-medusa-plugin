@@ -16,6 +16,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { LowCreditsAlert } from "../../components/low-credits-alert";
 import { SendSmsButton, SmsAction } from "../../components/send-sms";
+import { SenderAlert } from "../../components/sender-alert";
 import { formatDate, SmsStatus, SmsText } from "../../components/sms-cells";
 import { type Sms, useBalance, useSms } from "../../lib/api";
 import { formatCredits } from "../../lib/format-credits";
@@ -134,6 +135,7 @@ const SmsPage = () => {
   return (
     <div className="flex flex-col gap-y-3">
       <LowCreditsAlert />
+      <SenderAlert />
       <Container className="p-0">
         <DataTable instance={table}>
           <DataTable.Toolbar className="flex flex-col items-start justify-between gap-2 md:flex-row md:items-center">

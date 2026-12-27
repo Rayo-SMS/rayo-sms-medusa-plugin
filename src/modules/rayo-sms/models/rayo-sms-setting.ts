@@ -6,7 +6,7 @@ import { model } from "@medusajs/framework/utils";
  */
 export const RayoSmsSetting = model.define("rayo_sms_setting", {
   id: model.id({ prefix: "rsmsset" }).primaryKey(),
-  /** The name of an order message, or `general`. */
+  /** The name of an order message, `general` or `sender`. */
   key: model.text().unique(),
   value: model.json(),
 });

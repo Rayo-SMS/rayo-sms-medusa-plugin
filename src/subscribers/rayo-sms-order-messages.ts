@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { rayoSmsChannel } from "../lib/clients";
 import { customerNumber, orderDetails, type OrderDetails } from "../lib/order-details";
 import { languageOf, orderText } from "../lib/order-text";
+import { defaultSender } from "../lib/senders";
 import { MissingValueError } from "../lib/templates";
 import { RAYO_SMS_MODULE } from "../modules/rayo-sms";
 import type { OrderMessage } from "../modules/rayo-sms/order-messages";
@@ -72,7 +73,9 @@ export default async function sendOrderMessages({
       );
     }
   }
-  for (const sms of messages) await sendOnce(container, name, message, order, sms);
+  if (messages.length === 0) return;
+  const from = await defaultSender(container);
+  for (const sms of messages) await sendOnce(container, name, message, order, { ...sms, from });
 }
 
 /**
@@ -84,7 +87,7 @@ async function sendOnce(
   event: string,
   message: OrderMessage,
   order: OrderDetails,
-  { to, text, recipient }: Sms,
+  { to, from, text, recipient }: Sms & { from: string | undefined },
 ): Promise<void> {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
   const notifications = container.resolve(Modules.NOTIFICATION);
@@ -104,6 +107,7 @@ async function sendOnce(
     if (earlier) return;
     await notifications.createNotifications({
       to,
+      from,
       channel,
       template: `order-${message}`,
       content: { text },

@@ -2,6 +2,7 @@ import { toast } from "@medusajs/ui";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sdk } from "./api";
 import type { Cost } from "./cost";
+import { SENDERS_KEY } from "./senders";
 import { useAfterPause } from "./use-after-pause";
 
 export type Recipients = "customer" | "team" | "both";
@@ -30,8 +31,19 @@ export interface GeneralForm {
   team_numbers: string[];
 }
 
+export interface SenderForm {
+  sender: string;
+}
+
+export interface SenderSettings extends Origin {
+  sender: string | null;
+  /** The sender in medusa-config.ts, which the store's own code uses. */
+  configured_sender: string | null;
+}
+
 export interface Settings {
   simulate: boolean;
+  sender: SenderSettings;
   general: GeneralForm & Origin;
   messages: MessageSettings[];
 }
@@ -82,13 +94,15 @@ export function useSettings() {
 export function useSaveSetting(path: string, onSaved: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (form?: MessageForm | GeneralForm) =>
+    mutationFn: (form?: MessageForm | GeneralForm | SenderForm) =>
       sdk.client.fetch<Settings>(`${SETTINGS}/${path}`, {
         method: form ? "POST" : "DELETE",
         body: form,
       }),
     onSuccess: (settings, form) => {
       queryClient.setQueryData(SETTINGS_KEY, settings);
+      // They have the default sender in them.
+      void queryClient.invalidateQueries({ queryKey: SENDERS_KEY });
       toast.success(form ? "Saved" : "Reset");
       onSaved();
     },

@@ -61,7 +61,7 @@ Your own `providers` list replaces Medusa's default one, so keep the `feed` prov
 | `channels`      | Yes      | The notification channels this provider handles. Medusa allows one provider per channel.                                           |
 | `apiKey`        | Yes      | Your API key, from **Advanced → Settings** in the web application. Keep it in an environment variable.                             |
 | `baseUrl`       | Yes      | The API address of your Rayo SMS business, such as `https://api.rayosms.com`. See [Support](#support) for the others.              |
-| `sender`        | Yes      | The sender id to send from: one that is registered in your account.                                                                |
+| `sender`        | Yes      | The sender id to send from: one that is registered in your account. See [The default sender](#the-default-sender).                 |
 | `simulate`      | No       | `true` to go through every step except delivery: nothing is sent and no credits are used. Default: `false`.                        |
 | `trackDelivery` | No       | `true` to have the delivery status of every SMS reported to your store. Default: `false`. See [Delivery status](#delivery-status). |
 | `callbackId`    | No       | The id of the callback that points to your store, used with `trackDelivery`. Default: your account's default callback.             |
@@ -188,7 +188,8 @@ Then create the plugin's tables with `npx medusa db:migrate`, and restart the st
   [Sending an SMS](#sending-an-sms)).
 - **Your balance,** on the SMS page, and a warning there and under the order list when your credits are low. You can move the
   boxes with Medusa's own layout editor.
-- **The settings of the order messages,** under **Settings → Rayo SMS**. See [The settings page](#the-settings-page).
+- **The default sender and the settings of the order messages,** under **Settings → Rayo SMS**. See
+  [The default sender](#the-default-sender) and [The settings page](#the-settings-page).
 - **Sending,** if you turn it on. See [Sending from the admin](#sending-from-the-admin).
 
 These screens use the API key of the provider. The texts of your SMS come from Rayo SMS each time a page opens, and a text
@@ -213,7 +214,9 @@ With `sendFromAdmin: true`, admin users can write an SMS to one mobile number:
   already has the customer's mobile number. While you write, it shows the length and the cost.
 - **Later** sends the SMS at a time that you choose, more than 5 minutes from now. Until then, it is in the list as
   "Scheduled", and **Cancel** stops it.
-- **Resend** opens the form with the number and the text of an earlier SMS, and tells you when that one may have arrived.
+- **The sender** is one of the active and confirmed sender ids of your account. The form starts with
+  [the default one](#the-default-sender).
+- **Resend** opens the form with the number, the sender and the text of an earlier SMS, and tells you when that one may have arrived.
   An SMS that Rayo SMS did not accept has no text in the list, so write it again.
 - **The page of a customer** also has the SMS that your store sent to their mobile number.
 
@@ -227,6 +230,19 @@ With `sendFromAdmin: true`, admin users can write an SMS to one mobile number:
   it shows as "Not sent".
 - **The store keeps the text of a scheduled SMS** until it goes out, and also if it never does. From then on, the text
   comes from Rayo SMS, like all the others.
+
+### The default sender
+
+The SMS go out from `sender` in the provider's options, until you choose another default sender in the admin, under
+**Settings → Rayo SMS**. You can choose any active and confirmed sender id of your account. To add one, use the Rayo SMS web
+application.
+
+- **It is for the SMS that the plugin sends:** the order messages, the test SMS, and the SMS from the admin when nobody
+  chooses another sender.
+- **SMS that your own code sends** still go out from `sender` in the options, or from the notification's `from`.
+- **Reset** goes back to `sender` in the options.
+- **If the default sender stops being active and confirmed,** the SMS from it are not sent, and the settings page and the
+  SMS page show a warning. The plugin never changes to another sender by itself.
 
 ## Order messages
 
@@ -319,7 +335,7 @@ A wrong option, such as an unknown placeholder, stops the store from starting.
 
 ### The settings page
 
-In the admin, **Settings → Rayo SMS** has the same settings, for people who don't work with the code. While you write a
+In the admin, **Settings → Rayo SMS** has the same settings under **Order messages**, for people who don't work with the code. While you write a
 text, you see it with example values, its length and its cost. **Send test** sends it to a mobile number of your choice,
 before you save it. In a store with `simulate` on, the test is simulated too.
 

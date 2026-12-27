@@ -13,6 +13,8 @@ export const sdk = new Medusa({
 export interface Sms {
   id: string;
   to: string;
+  /** Its sender, `null` when it is not known. */
+  from: string | null;
   order_id: string | null;
   order_display_id: number | null;
   status: string;

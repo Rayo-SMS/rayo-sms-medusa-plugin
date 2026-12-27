@@ -4,11 +4,14 @@ import { Alert, Badge, Button, Container, Heading, StatusBadge, Text, Tooltip } 
 import { useState } from "react";
 import { GeneralDrawer } from "../../../components/general-drawer";
 import { MessageDrawer } from "../../../components/message-drawer";
+import { SenderDrawer } from "../../../components/sender-drawer";
+import { useSenders } from "../../../lib/senders";
 import { languageName, MESSAGES, RECIPIENTS, useSettings } from "../../../lib/settings";
 
-/** The settings of the order messages. */
+/** The default sender and the settings of the order messages. */
 const RayoSmsSettingsPage = () => {
   const { data, error, isPending } = useSettings();
+  const senders = useSenders();
   const [editing, setEditing] = useState<string>();
   const close = () => setEditing(undefined);
 
@@ -16,7 +19,7 @@ const RayoSmsSettingsPage = () => {
   if (!data) {
     return <Alert variant="error">{`The settings could not be loaded. ${error.message}`}</Alert>;
   }
-  const { general, messages, simulate } = data;
+  const { general, messages, sender, simulate } = data;
   const message = messages.find((one) => one.message === editing);
 
   return (
@@ -27,8 +30,43 @@ const RayoSmsSettingsPage = () => {
         </Alert>
       )}
       <Container className="divide-y p-0">
+        <div className="flex items-center justify-between gap-x-4 px-6 py-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Heading>Default sender</Heading>
+              <Replaced settings={sender} />
+            </div>
+            <Text size="small" className="text-ui-fg-subtle">
+              For the order messages and the SMS that you send from the admin.
+            </Text>
+          </div>
+          <Button
+            size="small"
+            variant="secondary"
+            className="shrink-0"
+            // The form starts with the senders, so it waits for them.
+            disabled={senders.isLoading}
+            onClick={() => setEditing("sender")}
+          >
+            Edit
+            <span className="sr-only">default sender</span>
+          </Button>
+        </div>
+        <Row name="Sender" value={sender.sender ?? "–"} />
+        {senders.data?.is_default_usable === false && (
+          <Text size="small" className="text-ui-fg-error px-6 py-4">
+            It is not active and confirmed in your Rayo SMS account, so SMS from it are not sent.
+          </Text>
+        )}
+        {sender.is_saved && sender.sender !== sender.configured_sender && (
+          <Text size="small" className="text-ui-fg-subtle px-6 py-4">
+            {`SMS that your store's own code sends go out from '${sender.configured_sender}' of medusa-config.ts, unless the code chooses another sender.`}
+          </Text>
+        )}
+      </Container>
+      <Container className="divide-y p-0">
         <div className="px-6 py-4">
-          <Heading>Order messages</Heading>
+          <Heading level="h2">Order messages</Heading>
           <Text size="small" className="text-ui-fg-subtle">
             The SMS that your store sends by itself when something happens to an order. Each one
             uses credits.
@@ -89,6 +127,9 @@ const RayoSmsSettingsPage = () => {
           simulate={simulate}
           onClose={close}
         />
+      )}
+      {editing === "sender" && (
+        <SenderDrawer settings={sender} senders={senders.data} onClose={close} />
       )}
       {editing === "general" && <GeneralDrawer general={general} onClose={close} />}
     </div>

@@ -48,6 +48,28 @@ export function scheduledAs(smsRequestScheduleId: string): Answer {
   };
 }
 
+/** The API's answer with the sender ids that an SMS can be sent from. */
+export function usableSenderIds(...labels: string[]): Answer {
+  const senderIds = labels.map((label, index) => ({
+    id: `sender-id-${index + 1}`,
+    label,
+    type: label.startsWith("+") ? "mobile_number" : "text",
+    usable: true,
+    active: true,
+    confirmationState: "confirmed",
+    createdAtUtc: "2026-12-01T10:00:00Z",
+    createdAtInUserTimeZone: "2026-12-01T12:00:00+02:00",
+  }));
+  return {
+    status: 200,
+    body: {
+      requestId: "request-1",
+      senderIds,
+      pagination: { limit: 100, sort: "asc", hasMore: false, nextCursor: null },
+    },
+  };
+}
+
 export const ACCEPTED = acceptedAs("sms-request-1");
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

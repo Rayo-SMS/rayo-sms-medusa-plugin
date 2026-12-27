@@ -84,6 +84,7 @@ export async function GET(
       return {
         id: row.id,
         to: row.to,
+        from: row.from ?? message?.senderId ?? null,
         order_id: row.order_id,
         order_display_id: row.order_id ? (displayIds.get(row.order_id) ?? null) : null,
         status: row.status,

@@ -175,6 +175,17 @@ export class RayoSmsModuleService extends MedusaService({
     await this.writeSetting("general", value);
   }
 
+  /** The default sender that was saved on the settings page, `undefined` when there is none. */
+  async getSavedSender(): Promise<string | undefined> {
+    const [row] = await this.listRayoSmsSettings({ key: "sender" }, { select: ["value"], take: 1 });
+    return (row?.value as { sender: string } | undefined)?.sender;
+  }
+
+  /** Saves the default sender, or with `undefined` goes back to what `medusa-config.ts` has. */
+  async saveSender(sender: string | undefined): Promise<void> {
+    await this.writeSetting("sender", sender === undefined ? undefined : { sender });
+  }
+
   private async savedSettings(): Promise<SavedSettings> {
     const rows = await this.listRayoSmsSettings({}, { select: ["key", "value"], take: 100 });
     return Object.fromEntries(

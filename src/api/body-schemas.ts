@@ -20,6 +20,13 @@ export const generalSettingsBody = z
   .strict();
 export type GeneralSettingsBody = z.infer<typeof generalSettingsBody>;
 
+/** The name of a sender id. Rayo SMS has none that is longer. */
+const sender = z.string().trim().min(1, "Choose a sender.").max(50);
+
+/** The body of `POST /admin/rayo-sms/settings/sender`. */
+export const senderSettingsBody = z.object({ sender }).strict();
+export type SenderSettingsBody = z.infer<typeof senderSettingsBody>;
+
 /** The body of `POST /admin/rayo-sms/settings/messages/:message`. */
 export const messageSettingsBody = z
   .object({
@@ -56,6 +63,8 @@ export type CostBody = z.infer<typeof costBody>;
 export const sendSmsBody = z
   .object({
     to: number,
+    /** The sender id. Without it, the default one. */
+    from: sender.optional(),
     text: smsText,
     /** When to send it. Without it, now. */
     send_at: z.string().datetime({ offset: true }).pipe(z.coerce.date()).optional(),

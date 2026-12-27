@@ -5,6 +5,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { acceptedAs, scheduledAs, startFakeApi } from "../test/fake-api";
+import type { RayoSmsModuleService } from "../src/modules/rayo-sms/service";
 import { installPlugin } from "./install-plugin";
 
 /** The built job, as Medusa runs it. */
@@ -150,6 +151,33 @@ medusaIntegrationTestRunner({
         expect(await storedTexts()).toEqual([]);
       });
 
+      it("sends from the sender that the admin chose, or else from the default one", async () => {
+        await call("POST", "messages", { to: NUMBER, text: "One", from: "Other" });
+        await call("POST", "messages", { to: NUMBER, text: "Two" });
+        await getContainer().resolve<RayoSmsModuleService>("rayoSms").saveSender("Saved");
+        await call("POST", "messages", { to: NUMBER, text: "Three" });
+        expect(sent().map(({ fromLabel }) => fromLabel)).toEqual(["Other", "MyShop", "Saved"]);
+        expect((await list()).messages.map(({ from }: { from: string }) => from)).toEqual([
+          "Saved",
+          "MyShop",
+          "Other",
+        ]);
+      });
+
+      it("lists the sender of an SMS that the store's own code left to the provider", async () => {
+        await getContainer()
+          .resolve(Modules.NOTIFICATION)
+          .createNotifications({
+            to: NUMBER,
+            channel: "sms",
+            template: "reminder",
+            content: { text: TEXT },
+          });
+        expect((await list()).messages[0].from).toBeNull();
+        apiHas(message({ senderId: "MyShop" }));
+        expect((await list()).messages[0].from).toBe("MyShop");
+      });
+
       it("refuses the text that Rayo SMS would not send again, unless it is for later", async () => {
         apiHas(message({ message: "Another text" }), message());
         const again = await call("POST", "messages", { to: NUMBER, text: TEXT });
@@ -192,7 +220,7 @@ medusaIntegrationTestRunner({
         ["a time without its offset", { send_at: "2099-01-01T10:00:00" }],
         ["a time that is too close", { send_at: inMinutes(4).toISOString() }],
         ["a time in the past", { send_at: "2020-01-01T10:00:00Z" }],
-        ["another sender", { from: "Other" }],
+        ["an empty sender", { from: " " }],
       ])("refuses %s", async (_, overrides) => {
         const { status } = await call("POST", "messages", {
           to: NUMBER,
