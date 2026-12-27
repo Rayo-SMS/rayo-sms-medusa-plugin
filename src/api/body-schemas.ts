@@ -8,6 +8,7 @@ import {
 
 /** The API takes no longer SMS. */
 const text = z.string().max(1000);
+const smsText = z.string().trim().min(1, "Write a text.").max(1000);
 const language = z.string().max(3);
 const number = z.string().max(40).refine(isFullNumber, {
   message: "Write each mobile number with + and the country code, such as +306900000001.",
@@ -46,3 +47,21 @@ export type PreviewBody = z.infer<typeof previewBody>;
 /** The body of `POST /admin/rayo-sms/test-sms`. */
 export const testSmsBody = exampleText.extend({ to: number }).strict();
 export type TestSmsBody = z.infer<typeof testSmsBody>;
+
+/** The body of `POST /admin/rayo-sms/cost`. */
+export const costBody = z.object({ text: smsText, to: number.optional() }).strict();
+export type CostBody = z.infer<typeof costBody>;
+
+/** The body of `POST /admin/rayo-sms/messages`. */
+export const sendSmsBody = z
+  .object({
+    to: number,
+    text: smsText,
+    /** When to send it. Without it, now. */
+    send_at: z.string().datetime({ offset: true }).pipe(z.coerce.date()).optional(),
+    /** The order or the customer that it is about. */
+    order_id: z.string().min(1).optional(),
+    customer_id: z.string().min(1).optional(),
+  })
+  .strict();
+export type SendSmsBody = z.infer<typeof sendSmsBody>;

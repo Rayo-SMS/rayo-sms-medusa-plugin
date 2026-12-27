@@ -10,6 +10,11 @@ export interface RayoSmsPluginOptions {
   callbackSigningSecret?: string | string[];
   /** The admin warns when your account has fewer credits than this. Defaults to 100. */
   lowCreditThreshold?: number;
+  /**
+   * Lets admin users write and send SMS, which use your credits. Off by default, because every
+   * admin user can then send, unless your store has Medusa's roles.
+   */
+  sendFromAdmin?: boolean;
   /** The SMS to send when something happens to an order. All of them are off by default. */
   orderMessages?: OrderMessagesOptions;
 }
@@ -21,6 +26,18 @@ export function lowCreditThresholdOf(options: RayoSmsPluginOptions | undefined):
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
       "Rayo SMS: the 'lowCreditThreshold' option must be a number from 0, not text.",
+    );
+  }
+  return value;
+}
+
+/** Returns whether admin users may write and send SMS. */
+export function sendFromAdminOf(options: RayoSmsPluginOptions | undefined): boolean {
+  const value: unknown = options?.sendFromAdmin ?? false;
+  if (typeof value !== "boolean") {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Rayo SMS: the 'sendFromAdmin' option must be true or false, not text.",
     );
   }
   return value;

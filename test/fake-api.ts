@@ -31,6 +31,23 @@ export function acceptedAs(smsServerRequestId: string): Answer {
   };
 }
 
+/** The API's answer to an SMS for later, with the id of its schedule. */
+export function scheduledAs(smsRequestScheduleId: string): Answer {
+  return {
+    status: 200,
+    body: {
+      result: {
+        username: "shop",
+        resultCode: "1",
+        resultDescription: "SUCCESS",
+        clientRequestId: null,
+        smsServerRequestId: null,
+        smsRequestScheduleId,
+      },
+    },
+  };
+}
+
 export const ACCEPTED = acceptedAs("sms-request-1");
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

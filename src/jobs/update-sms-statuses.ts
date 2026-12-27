@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import {
   isFinalDeliveryStatus,
   MAX_MESSAGES_PAGE_LIMIT,
+  type Message,
   RayoSmsError,
   type RayoSmsClient,
 } from "@rayo-sms/sdk";
@@ -49,7 +50,23 @@ async function updateStatusesOf(
     from: new Date(now - OLDEST_MS),
     to: new Date(now - YOUNGEST_MS),
   });
-  const notificationIds = new Map(unfinished.map(({ id, request_id }) => [request_id, id]));
+  const save = async (notificationId: string | undefined, message: Message) => {
+    // The others, such as "new", are steps on the way that no callback reports either.
+    if (!notificationId || !(message.status === "sent" || isFinalDeliveryStatus(message.status)))
+      return;
+    await saveStatus(container, {
+      message_id: message.id,
+      request_id: message.smsServerRequestId,
+      notification_id: notificationId,
+      status: message.status,
+      error_description: message.errorDescription,
+      status_updated_at: new Date(message.lastStatusUpdatedAtUtc),
+    });
+  };
+
+  const notificationIds = new Map(
+    unfinished.flatMap(({ id, request_id }) => (request_id ? [[request_id, id]] : [])),
+  );
   const requestIds = [...notificationIds.keys()];
 
   // A notification has one mobile number, so a request has at most one SMS and a page holds all.
@@ -59,19 +76,15 @@ async function updateStatusesOf(
       limit: MAX_MESSAGES_PAGE_LIMIT,
     });
     for (const message of messages) {
-      const notificationId = notificationIds.get(message.smsServerRequestId ?? "");
-      // The others, such as "new", are steps on the way that no callback reports either.
-      if (!notificationId || !(message.status === "sent" || isFinalDeliveryStatus(message.status)))
-        continue;
-      await saveStatus(container, {
-        message_id: message.id,
-        request_id: message.smsServerRequestId,
-        notification_id: notificationId,
-        status: message.status,
-        error_description: message.errorDescription,
-        status_updated_at: new Date(message.lastStatusUpdatedAtUtc),
-      });
+      await save(notificationIds.get(message.smsServerRequestId ?? ""), message);
     }
+  }
+
+  // The API finds the SMS of only one schedule at a time. Once it is found, its request is known.
+  for (const { id, request_id, schedule_id } of unfinished) {
+    if (request_id || !schedule_id) continue;
+    const { messages } = await client.listMessages({ smsRequestScheduleId: schedule_id });
+    for (const message of messages) await save(id, message);
   }
 }
 

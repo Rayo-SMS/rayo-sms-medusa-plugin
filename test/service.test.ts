@@ -2,7 +2,7 @@ import type { Logger } from "@medusajs/framework/types";
 import { MedusaError } from "@medusajs/framework/utils";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RayoSmsNotificationService, type RayoSmsOptions } from "../src/providers/rayo-sms/service";
-import { startFakeApi } from "./fake-api";
+import { scheduledAs, startFakeApi } from "./fake-api";
 
 const NUMBER = "306900000001";
 const TEXT = "Η παραγγελία σας στάλθηκε.";
@@ -152,6 +152,31 @@ describe("send", () => {
   it("prefers the notification's own sender", async () => {
     await provider().send(notification({ from: "Sales" }));
     expect(api.requests[0]?.body.fromLabel).toBe("Sales");
+  });
+
+  it("schedules an SMS for the time in its provider data", async () => {
+    api.answerWith(scheduledAs("schedule-1"));
+    const later = notification({ provider_data: { send_at: "2099-01-01T10:00:00+02:00" } });
+    await expect(provider().send(later)).resolves.toEqual({ id: "schedule:schedule-1" });
+    expect(api.requests[0]?.body.schedule).toEqual({
+      type: "one_off",
+      startsAt: "2099-01-01T08:00:00.000Z",
+    });
+  });
+
+  it.each([
+    "2099-01-01T10:00:00",
+    "2099-02-31T10:00:00Z",
+    "2099-01-01T24:00:00Z",
+    "2099-01-01T10:00:00+99:00",
+    "tomorrow",
+    "",
+    4070908800000,
+    new Date(NaN),
+  ])("sends nothing when the time is %j", async (send_at) => {
+    const error = await failureOf(provider().send(notification({ provider_data: { send_at } })));
+    expect(error.message).toContain("'send_at'");
+    expect(api.requests).toHaveLength(0);
   });
 
   it("asks for delivery status callbacks when told to", async () => {

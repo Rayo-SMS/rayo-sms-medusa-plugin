@@ -20,8 +20,8 @@ npm ci
 │   └── release.yml             # Publishes to npm when a GitHub Release is published
 ├── integration-tests/          # Run the built plugin in Medusa's Notification Module, and in a small store
 ├── src/
-│   ├── admin/                  # The SMS page, the settings page, and the boxes on the order pages
-│   ├── api/admin/rayo-sms/     # What the admin screens read and save
+│   ├── admin/                  # The SMS page, the settings page, and the boxes on order and customer pages
+│   ├── api/admin/rayo-sms/     # What the admin screens read, save and send
 │   ├── api/hooks/rayo-sms/     # Takes the delivery status callbacks
 │   ├── jobs/                   # Asks for the statuses that no callback brought, and logs what order messages cost
 │   ├── lib/                    # What the other folders share, such as the texts' placeholders

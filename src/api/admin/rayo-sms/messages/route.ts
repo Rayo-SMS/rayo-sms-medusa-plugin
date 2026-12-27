@@ -1,13 +1,19 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
-import { RayoSmsError, type Message } from "@rayo-sms/sdk";
+import { type ListMessagesQuery, type Message, RayoSmsError } from "@rayo-sms/sdk";
 import { rayoSmsClients } from "../../../../lib/clients";
 import { errorDescriptionOf } from "../../../../lib/save-status";
 import { listSms, type SmsRow } from "../../../../lib/sms-query";
+import { LATEST_START_MS } from "../../../../lib/schedules";
+import { sendFromAdmin } from "../../../../lib/send-from-admin";
+import type { SendSmsBody } from "../../../body-schemas";
 import type { ListSmsQuery } from "../../../query-schemas";
 
 /** The API creates an SMS moments after it accepts the request, so a young one may still come. */
 const SMS_CREATED_WITHIN_MS = 10 * 60_000;
+
+/** The API finds the SMS of one schedule at a time. The job asks about any others. */
+const MAX_SCHEDULES_TO_ASK_ABOUT = 10;
 
 /** Lists the SMS that this store sent, with their texts when Rayo SMS answers. */
 export async function GET(
@@ -32,24 +38,36 @@ export async function GET(
     { limit, offset },
   );
 
+  /** The messages by the notification's id, and the notifications that the API answered about. */
   const messages = new Map<string, Message>();
   const answered = new Set<string>();
   await Promise.all(
     [...clients].map(async ([providerId, client]) => {
-      const ids = rows
-        .filter((row) => row.provider_id === providerId && row.request_id)
-        .map((row) => row.request_id!);
-      if (ids.length === 0) return;
-      try {
-        const page = await client.listMessages({
-          smsServerRequestId: ids,
-          limit: ids.length,
-          returnMessageContent: true,
-        });
-        answered.add(providerId);
-        for (const message of page.messages) {
-          if (message.smsServerRequestId) messages.set(message.smsServerRequestId, message);
+      const ofProvider = rows.filter((row) => row.provider_id === providerId);
+      const requested = ofProvider.filter((row) => row.request_id);
+      // Its time has passed, but no status has come yet.
+      const due = ofProvider
+        .filter((row) => !row.request_id && row.schedule_id && row.status === "accepted")
+        .slice(0, MAX_SCHEDULES_TO_ASK_ABOUT);
+      const ask = async (asked: SmsRow[], query: ListMessagesQuery) => {
+        const page = await client.listMessages({ ...query, returnMessageContent: true });
+        for (const row of asked) {
+          answered.add(row.id);
+          const message = page.messages.find(
+            ({ smsServerRequestId }) => !row.request_id || smsServerRequestId === row.request_id,
+          );
+          if (message) messages.set(row.id, message);
         }
+      };
+      try {
+        await Promise.all([
+          requested.length > 0 &&
+            ask(requested, {
+              smsServerRequestId: requested.map((row) => row.request_id!),
+              limit: requested.length,
+            }),
+          ...due.map((row) => ask([row], { smsRequestScheduleId: row.schedule_id! })),
+        ]);
       } catch (error) {
         if (!(error instanceof RayoSmsError)) throw error;
         req.scope
@@ -61,13 +79,20 @@ export async function GET(
 
   const displayIds = await orderDisplayIds(req, rows);
   res.json({
-    messages: rows.map(({ provider_id, request_id, ...row }) => {
-      const message = request_id ? messages.get(request_id) : undefined;
+    messages: rows.map((row) => {
+      const message = messages.get(row.id);
       return {
-        ...row,
-        ...latestStatus(row, message, !!request_id && answered.has(provider_id)),
+        id: row.id,
+        to: row.to,
+        order_id: row.order_id,
         order_display_id: row.order_id ? (displayIds.get(row.order_id) ?? null) : null,
-        text: message && !message.masked ? (message.message ?? null) : null,
+        status: row.status,
+        error_description: row.error_description,
+        status_updated_at: row.status_updated_at,
+        created_at: row.created_at,
+        send_at: row.send_at,
+        ...latestStatus(row, message, answered.has(row.id)),
+        text: message ? (message.masked ? null : (message.message ?? null)) : row.scheduled_text,
         text_masked: message?.masked ?? false,
       };
     }),
@@ -75,13 +100,21 @@ export async function GET(
     limit,
     offset,
     // Whether the page has every text that it can have.
-    texts_available: rows.every((row) => !row.request_id || answered.has(row.provider_id)),
+    texts_available: rows.every((row) => !row.request_id || answered.has(row.id)),
   });
+}
+
+/** Sends an SMS that an admin wrote, now or later. */
+export async function POST(
+  req: AuthenticatedMedusaRequest<SendSmsBody>,
+  res: MedusaResponse,
+): Promise<void> {
+  res.json(await sendFromAdmin(req.scope, req.validatedBody));
 }
 
 /** Completes the status of an SMS that Rayo SMS has not reported on yet. */
 function latestStatus(
-  row: Pick<SmsRow, "status" | "created_at">,
+  row: Pick<SmsRow, "status" | "created_at" | "send_at">,
   message: Message | undefined,
   apiAnswered: boolean,
 ): Partial<SmsRow> {
@@ -93,7 +126,10 @@ function latestStatus(
       status_updated_at: new Date(message.lastStatusUpdatedAtUtc),
     };
   }
-  const isOld = Date.now() - row.created_at.getTime() > SMS_CREATED_WITHIN_MS;
+  const startedAt = row.send_at
+    ? row.send_at.getTime() + LATEST_START_MS
+    : row.created_at.getTime();
+  const isOld = Date.now() - startedAt > SMS_CREATED_WITHIN_MS;
   return isOld ? { status: "no_sms" } : {};
 }
 

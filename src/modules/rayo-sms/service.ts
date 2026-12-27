@@ -10,6 +10,7 @@ import {
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex";
 import { FINAL_DELIVERY_STATUSES, verifyCallbackSignature } from "@rayo-sms/sdk";
 import { RayoSmsDelivery } from "./models/rayo-sms-delivery";
+import { RayoSmsSchedule } from "./models/rayo-sms-schedule";
 import { RayoSmsSetting } from "./models/rayo-sms-setting";
 import {
   activeMessages,
@@ -27,7 +28,12 @@ import {
   orderSettingsOf,
   type SavedSettings,
 } from "./order-messages";
-import { lowCreditThresholdOf, signingSecretsOf, type RayoSmsPluginOptions } from "./options";
+import {
+  lowCreditThresholdOf,
+  sendFromAdminOf,
+  signingSecretsOf,
+  type RayoSmsPluginOptions,
+} from "./options";
 
 export interface DeliveryUpdate {
   message_id: string;
@@ -50,15 +56,21 @@ export const SIGNATURE_HEADER = /^x-[a-z0-9-]+-signature$/;
 
 const FINAL = FINAL_DELIVERY_STATUSES.map(() => "?").join(", ");
 
-export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery, RayoSmsSetting }) {
+export class RayoSmsModuleService extends MedusaService({
+  RayoSmsDelivery,
+  RayoSmsSchedule,
+  RayoSmsSetting,
+}) {
   private readonly signingSecrets: string[];
   private readonly lowCreditThreshold: number;
+  private readonly sendFromAdmin: boolean;
   private readonly pluginOptions: RayoSmsPluginOptions | undefined;
 
   constructor(dependencies: Record<string, unknown>, options?: RayoSmsPluginOptions) {
     super(...arguments);
     this.signingSecrets = signingSecretsOf(options);
     this.lowCreditThreshold = lowCreditThresholdOf(options);
+    this.sendFromAdmin = sendFromAdminOf(options);
     checkOrderMessagesOption(options);
     this.pluginOptions = options;
   }
@@ -71,6 +83,34 @@ export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery, RayoS
   /** The number of credits below which the admin warns. */
   async getLowCreditThreshold(): Promise<number> {
     return this.lowCreditThreshold;
+  }
+
+  /** Whether admin users may write and send SMS. */
+  async canSendFromAdmin(): Promise<boolean> {
+    return this.sendFromAdmin;
+  }
+
+  /** Remembers that a scheduled SMS was canceled. */
+  @InjectManager()
+  async markAsCanceled(
+    notificationId: string,
+    @MedusaContext() context: Context<EntityManager> = {},
+  ): Promise<void> {
+    await this.markAsCanceled_(notificationId, context);
+  }
+
+  @InjectTransactionManager()
+  protected async markAsCanceled_(
+    notificationId: string,
+    @MedusaContext() context: Context<EntityManager> = {},
+  ): Promise<void> {
+    await context.transactionManager!.execute(
+      `INSERT INTO rayo_sms_schedule AS schedule (id, notification_id, canceled_at)
+       VALUES (?, ?, now())
+       ON CONFLICT (notification_id) WHERE deleted_at IS NULL
+       DO UPDATE SET canceled_at = COALESCE(schedule.canceled_at, now()), updated_at = now()`,
+      [generateEntityId(undefined, "rsmssch"), notificationId],
+    );
   }
 
   /** The order messages that are on, with their texts. */
@@ -233,6 +273,13 @@ export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery, RayoS
         ...FINAL_DELIVERY_STATUSES,
       ],
     );
-    if (rows.length > 0) await announce();
+    if (rows.length === 0) return;
+    // Rayo SMS has the text of an SMS that went out, and may mask it, so the store keeps no copy.
+    await context.transactionManager!.execute(
+      `UPDATE rayo_sms_schedule SET text = NULL, updated_at = now()
+       WHERE notification_id = ? AND text IS NOT NULL`,
+      [update.notification_id],
+    );
+    await announce();
   }
 }

@@ -11,6 +11,7 @@ import {
   RayoSmsError,
   type SendSmsResult,
 } from "@rayo-sms/sdk";
+import { SCHEDULE_PREFIX, sendAtOf } from "../../lib/schedules";
 import {
   MissingValueError,
   renderTemplate,
@@ -102,7 +103,8 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
   }
 
   /**
-   * Sends the notification's `content.text`, or the text of its template, to its `to` number.
+   * Sends the notification's `content.text`, or the text of its template, to its `to` number: now,
+   * or at the `send_at` of its `provider_data`.
    *
    * A failed send is never repeated here, because one that failed on the way back may still have
    * been delivered.
@@ -110,6 +112,13 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
   async send(notification: StoredNotification): Promise<ProviderSendNotificationResultsDTO> {
     const smsBody = this.textOf(notification);
     const toMobileNumber = toSingleMobileNumber(notification.to);
+    const sendAt = sendAtOf(notification.provider_data);
+    if (sendAt === null) {
+      throw invalidData(
+        "the 'send_at' of the notification's 'provider_data' must be a date and time with its " +
+          "offset, such as 2026-12-31T09:30:00+02:00.",
+      );
+    }
 
     let result: SendSmsResult;
     try {
@@ -121,10 +130,12 @@ export class RayoSmsNotificationService extends AbstractNotificationProviderServ
         simulateSendFlag: this.simulate,
         callbackWhenProcessedFlag: this.trackDelivery,
         callbackId: this.callbackId,
+        ...(sendAt && { schedule: { type: "one_off", startsAt: sendAt } }),
       });
     } catch (error) {
       throw toMedusaError(error, notification.id, toMobileNumber);
     }
+    if (result.smsRequestScheduleId) return { id: SCHEDULE_PREFIX + result.smsRequestScheduleId };
     return { id: result.smsServerRequestId ?? undefined };
   }
 

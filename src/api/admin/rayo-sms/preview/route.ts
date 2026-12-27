@@ -1,7 +1,6 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http";
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils";
-import { RayoSmsApiError, RayoSmsError } from "@rayo-sms/sdk";
-import { rayoSmsClients } from "../../../../lib/clients";
+import { MedusaError } from "@medusajs/framework/utils";
+import { costOf } from "../../../../lib/cost";
 import { exampleText } from "../../../../lib/example-text";
 import type { PreviewBody } from "../../../body-schemas";
 
@@ -21,28 +20,5 @@ export async function POST(
     return;
   }
 
-  // The admin waits for it, and can go on without the cost.
-  const [client] = rayoSmsClients(req.scope, { timeoutMs: 5_000, maxRetries: 0 }).values();
-  let cost: object | null = null;
-  let costProblem: string | null = client ? null : "The Rayo SMS provider is not set up.";
-  try {
-    if (client) {
-      const { characters, parts, credits, encoding } = await client.previewSms({
-        smsBody: example,
-        ...(to && { toMobileNumber: to }),
-      });
-      cost = { characters, parts, credits, encoding };
-    }
-  } catch (error) {
-    if (!(error instanceof RayoSmsError)) throw error;
-    const isAnswer = error instanceof RayoSmsApiError && error.status < 500;
-    costProblem = isAnswer
-      ? `Rayo SMS answered: ${error.error ?? error.status}`
-      : "Rayo SMS did not answer.";
-    // The message can have the number in it.
-    req.scope
-      .resolve(ContainerRegistrationKeys.LOGGER)
-      .warn(`Rayo SMS: could not get the cost of a text. ${isAnswer ? error.status : error.name}`);
-  }
-  res.json({ text: example, problem: null, cost, cost_problem: costProblem });
+  res.json({ text: example, problem: null, ...(await costOf(req.scope, example, to)) });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   lowCreditThresholdOf,
+  sendFromAdminOf,
   signingSecretsOf,
   type RayoSmsPluginOptions,
 } from "../src/modules/rayo-sms/options";
@@ -35,5 +36,17 @@ describe("lowCreditThresholdOf", () => {
   it.each(["500", -1, NaN])("rejects %j", (lowCreditThreshold) => {
     const options = { lowCreditThreshold } as RayoSmsPluginOptions;
     expect(() => lowCreditThresholdOf(options)).toThrow("'lowCreditThreshold' option");
+  });
+});
+
+describe("sendFromAdminOf", () => {
+  it("is off, unless the store turns it on", () => {
+    expect(sendFromAdminOf(undefined)).toBe(false);
+    expect(sendFromAdminOf({ sendFromAdmin: true })).toBe(true);
+  });
+
+  it.each(["true", "false", 1])("rejects %j", (sendFromAdmin) => {
+    const options = { sendFromAdmin } as unknown as RayoSmsPluginOptions;
+    expect(() => sendFromAdminOf(options)).toThrow("'sendFromAdmin' option");
   });
 });

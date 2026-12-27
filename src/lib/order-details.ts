@@ -109,6 +109,38 @@ async function orderById(
   };
 }
 
+/** Returns the mobile number of an order's customer, `undefined` when it has none. */
+export async function orderRecipient(
+  container: MedusaContainer,
+  id: string,
+): Promise<string | undefined> {
+  const order = await orderById(container, id);
+  return order && customerNumber(order.addresses);
+}
+
+/**
+ * Returns a customer's mobile number: their own, or else that of their addresses, the default ones
+ * first. A number without a country code is read as one of the first address's country.
+ */
+export async function customerRecipient(
+  container: MedusaContainer,
+  id: string,
+): Promise<string | undefined> {
+  const customer = await findOne(container, "customer", id, [
+    "phone",
+    "addresses.phone",
+    "addresses.country_code",
+    "addresses.is_default_shipping",
+    "addresses.is_default_billing",
+  ]);
+  if (!customer) return undefined;
+  const rank = (address: any) =>
+    address.is_default_shipping ? 0 : address.is_default_billing ? 1 : 2;
+  const addresses = [...(customer.addresses ?? [])].sort((a, b) => rank(a) - rank(b));
+  const country_code = addresses.find((address) => address.country_code)?.country_code;
+  return customerNumber([{ phone: customer.phone, country_code }, ...addresses]);
+}
+
 /** Its result is not typed, because the fields come from several modules. */
 async function findOne(
   container: MedusaContainer,

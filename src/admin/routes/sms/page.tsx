@@ -15,6 +15,7 @@ import {
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { LowCreditsAlert } from "../../components/low-credits-alert";
+import { SendSmsButton, SmsAction } from "../../components/send-sms";
 import { formatDate, SmsStatus, SmsText } from "../../components/sms-cells";
 import { type Sms, useBalance, useSms } from "../../lib/api";
 import { formatCredits } from "../../lib/format-credits";
@@ -55,6 +56,14 @@ const columns = [
       ) : (
         "–"
       ),
+  }),
+  columnHelper.accessor("id", {
+    // Medusa makes a column named "action" as narrow as an icon.
+    id: "send-or-cancel",
+    header: "",
+    // Its tooltip would also open for the form, and take the Escape key from it.
+    truncateTooltip: false,
+    cell: ({ row }) => <SmsAction sms={row.original} />,
   }),
 ];
 
@@ -135,6 +144,7 @@ const SmsPage = () => {
             <div className="flex items-center gap-2">
               <DataTable.FilterMenu tooltip="Filter" />
               <DataTable.Search placeholder="Search by mobile number" />
+              <SendSmsButton />
             </div>
           </DataTable.Toolbar>
           {isError && <Notice>The SMS could not be loaded. Reload the page to try again.</Notice>}

@@ -8,6 +8,23 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+Send an SMS from the Medusa admin, now or later.
+
+### Added
+
+- The `sendFromAdmin` option, which lets admin users write and send SMS. **It is off until you turn it on,** because every
+  admin user can then send, unless your store uses Medusa's roles.
+- **Send SMS** on the SMS page and on the pages of orders and customers, with the length and the cost of the text. It
+  sends the SMS now, or at a time that you choose.
+- **Resend** next to each SMS. It warns you when the first one may have arrived.
+- **Cancel** next to each SMS that waits for its time, and the statuses "Scheduled" and "Canceled" in the list.
+- `send_at` in a notification's `provider_data`, to send an SMS later from your own code.
+
+### Changed
+
+- **Run `npx medusa db:migrate` when you update,** because the plugin has a new table. Until you do, the lists of SMS in
+  the admin do not load, and no delivery status is stored.
+
 ## [0.5.0] - 2026-12-27
 
 Edit the order messages in the Medusa admin, without touching the code.

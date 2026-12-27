@@ -1,7 +1,8 @@
 import { toast } from "@medusajs/ui";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { sdk } from "./api";
+import type { Cost } from "./cost";
+import { useAfterPause } from "./use-after-pause";
 
 export type Recipients = "customer" | "team" | "both";
 
@@ -35,11 +36,9 @@ export interface Settings {
   messages: MessageSettings[];
 }
 
-export interface Preview {
+export interface Preview extends Cost {
   text: string | null;
   problem: string | null;
-  cost: { characters: number; parts: number; credits: number; encoding: string } | null;
-  cost_problem: string | null;
 }
 
 export interface ExampleText {
@@ -99,11 +98,7 @@ export function useSaveSetting(path: string, onSaved: () => void) {
 /** The text with example values and its cost, a moment after the admin stops typing. */
 export function usePreview(example: ExampleText) {
   const wanted = JSON.stringify(example);
-  const [asked, setAsked] = useState(wanted);
-  useEffect(() => {
-    const timer = setTimeout(() => setAsked(wanted), 500);
-    return () => clearTimeout(timer);
-  }, [wanted]);
+  const asked = useAfterPause(wanted);
 
   const query = useQuery({
     queryKey: ["rayo-sms", "preview", asked],
@@ -135,13 +130,4 @@ export function useSendTest() {
     // A test that failed is in the list of SMS too.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["rayo-sms", "messages"] }),
   });
-}
-
-export function formatCost({ characters, parts, credits }: NonNullable<Preview["cost"]>): string {
-  const count = (value: number, unit: string) => `${value} ${unit}${value === 1 ? "" : "s"}`;
-  return [
-    count(characters, "character"),
-    `${parts} SMS part${parts === 1 ? "" : "s"}`,
-    count(credits, "credit"),
-  ].join(" · ");
 }
