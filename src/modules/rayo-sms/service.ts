@@ -4,12 +4,29 @@ import {
   InjectManager,
   InjectTransactionManager,
   MedusaContext,
+  MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils";
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex";
 import { FINAL_DELIVERY_STATUSES, verifyCallbackSignature } from "@rayo-sms/sdk";
 import { RayoSmsDelivery } from "./models/rayo-sms-delivery";
-import { orderMessagesOf, type OrderMessages } from "./order-messages";
+import { RayoSmsSetting } from "./models/rayo-sms-setting";
+import {
+  activeMessages,
+  checkOrderMessagesOption,
+  describe,
+  type GeneralSettings,
+  generalProblem,
+  isOrderMessage,
+  type MessageSettings,
+  messageProblem,
+  ORDER_MESSAGES,
+  type OrderMessage,
+  type OrderMessages,
+  type OrderSettings,
+  orderSettingsOf,
+  type SavedSettings,
+} from "./order-messages";
 import { lowCreditThresholdOf, signingSecretsOf, type RayoSmsPluginOptions } from "./options";
 
 export interface DeliveryUpdate {
@@ -33,16 +50,17 @@ export const SIGNATURE_HEADER = /^x-[a-z0-9-]+-signature$/;
 
 const FINAL = FINAL_DELIVERY_STATUSES.map(() => "?").join(", ");
 
-export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery }) {
+export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery, RayoSmsSetting }) {
   private readonly signingSecrets: string[];
   private readonly lowCreditThreshold: number;
-  private readonly orderMessages: OrderMessages;
+  private readonly pluginOptions: RayoSmsPluginOptions | undefined;
 
   constructor(dependencies: Record<string, unknown>, options?: RayoSmsPluginOptions) {
     super(...arguments);
     this.signingSecrets = signingSecretsOf(options);
     this.lowCreditThreshold = lowCreditThresholdOf(options);
-    this.orderMessages = orderMessagesOf(options);
+    checkOrderMessagesOption(options);
+    this.pluginOptions = options;
   }
 
   /** Whether the store is set up to take delivery status callbacks. */
@@ -57,7 +75,94 @@ export class RayoSmsModuleService extends MedusaService({ RayoSmsDelivery }) {
 
   /** The order messages that are on, with their texts. */
   async getOrderMessages(): Promise<OrderMessages> {
-    return this.orderMessages;
+    return activeMessages((await this.getOrderSettings()).settings);
+  }
+
+  /**
+   * The settings of the order messages: what was saved on the settings page, and for the rest what
+   * `medusa-config.ts` has.
+   */
+  async getOrderSettings(): Promise<{
+    settings: OrderSettings;
+    /** The keys that were saved on the page. */
+    saved: string[];
+    /** The keys that `medusa-config.ts` has too. */
+    configured: string[];
+  }> {
+    const saved = await this.savedSettings();
+    const { language, teamNumbers, ...messages } = this.pluginOptions?.orderMessages ?? {};
+    return {
+      settings: orderSettingsOf(this.pluginOptions, saved),
+      saved: Object.keys(saved),
+      configured: [
+        ...(language !== undefined || teamNumbers !== undefined ? ["general"] : []),
+        ...Object.keys(messages),
+      ],
+    };
+  }
+
+  /** Saves a message, or with `undefined` goes back to what `medusa-config.ts` has. */
+  async saveOrderMessage(message: OrderMessage, value: MessageSettings | undefined): Promise<void> {
+    const { general, messages } = orderSettingsOf(this.pluginOptions, {
+      ...(await this.savedSettings()),
+      [message]: value,
+    });
+    const problem =
+      messages[message].enabled && messageProblem(message, messages[message], general);
+    if (problem) throw new MedusaError(MedusaError.Types.INVALID_DATA, describe(problem));
+    await this.writeSetting(message, value);
+  }
+
+  /** Saves the shared settings, or with `undefined` goes back to what `medusa-config.ts` has. */
+  async saveGeneralSettings(value: GeneralSettings | undefined): Promise<void> {
+    const { general, messages } = orderSettingsOf(this.pluginOptions, {
+      ...(await this.savedSettings()),
+      general: value,
+    });
+    const problem = generalProblem(general);
+    if (problem) throw new MedusaError(MedusaError.Types.INVALID_DATA, describe(problem));
+    // A message that is on must not stop because of a change elsewhere.
+    for (const message of ORDER_MESSAGES) {
+      const broken =
+        messages[message].enabled && messageProblem(message, messages[message], general);
+      if (broken) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          `The message '${message}' is on and would stop. ${describe(broken)}`,
+        );
+      }
+    }
+    await this.writeSetting("general", value);
+  }
+
+  private async savedSettings(): Promise<SavedSettings> {
+    const rows = await this.listRayoSmsSettings({}, { select: ["key", "value"], take: 100 });
+    return Object.fromEntries(
+      rows
+        .filter(({ key }) => key === "general" || isOrderMessage(key))
+        .map(({ key, value }) => [key, value]),
+    );
+  }
+
+  /** One statement, because two admins can save the same setting at the same time. */
+  @InjectTransactionManager()
+  protected async writeSetting(
+    key: string,
+    value: object | undefined,
+    @MedusaContext() context: Context<EntityManager> = {},
+  ): Promise<void> {
+    if (!value) {
+      await context.transactionManager!.execute("DELETE FROM rayo_sms_setting WHERE key = ?", [
+        key,
+      ]);
+      return;
+    }
+    await context.transactionManager!.execute(
+      `INSERT INTO rayo_sms_setting (id, key, value) VALUES (?, ?, ?::jsonb)
+       ON CONFLICT (key) WHERE deleted_at IS NULL
+       DO UPDATE SET value = excluded.value, updated_at = now()`,
+      [generateEntityId(undefined, "rsmsset"), key, JSON.stringify(value)],
+    );
   }
 
   /** Whether a callback comes from Rayo SMS, and was sent in the last minutes. */
