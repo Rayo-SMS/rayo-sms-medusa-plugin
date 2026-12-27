@@ -8,6 +8,8 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 Send an SMS from the Medusa admin, now or later.
 
 ### Added
@@ -126,7 +128,8 @@ The first release: send SMS from a Medusa store.
 - The plugin never repeats a failed send by itself. When an SMS may have been sent although no answer arrived, the error
   says so.
 
-[Unreleased]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/Rayo-SMS/rayo-sms-medusa-plugin/compare/v0.3.0...v0.3.1
