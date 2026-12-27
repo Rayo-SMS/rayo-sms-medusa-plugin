@@ -150,22 +150,25 @@ function createClient({ apiKey, baseUrl }: RayoSmsOptions): RayoSmsClient {
   return new RayoSmsClient({ apiKey, baseUrl });
 }
 
-/** The longest international number has 15 digits, after an optional `00`. */
-const SINGLE_NUMBER = /^\d{1,17}$/;
+/** The longest international number has 15 digits, after an optional `+` or `00`. */
+const SINGLE_NUMBER = /^\+?\d{1,17}$/;
 
 /**
  * Returns the one mobile number in `to`, without its punctuation.
+ *
+ * A leading `+` stays. Without it, the API would take a number of a country that it does not support
+ * for a national one, and could send the SMS to somebody else.
  *
  * The API reads `,` and `;` as separators between recipients. `to` often comes from a checkout
  * form, so a shopper could otherwise make the store send to as many numbers as they type.
  */
 function toSingleMobileNumber(to: string): string {
-  const digits = to.replace(/[\s().\-/]/g, "").replace(/^\+/, "");
-  if (!SINGLE_NUMBER.test(digits)) {
+  const number = to.replace(/[\s().\-/]/g, "");
+  if (!SINGLE_NUMBER.test(number)) {
     // The number itself stays out of the message: Medusa logs it.
     throw invalidData("the notification's 'to' must be a single mobile number.");
   }
-  return digits;
+  return number;
 }
 
 function toMedusaError(error: unknown, notificationId: string | undefined): unknown {

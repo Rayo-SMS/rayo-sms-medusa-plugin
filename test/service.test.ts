@@ -180,11 +180,11 @@ describe("send", () => {
   });
 
   it.each([
-    ["+30 690 000 0001", "306900000001"],
-    ["+30 (690) 000-0001", "306900000001"],
+    ["+30 690 000 0001", "+306900000001"],
+    ["(+30) 690-000-0001", "+306900000001"],
     ["0030 690.000.0001", "00306900000001"],
     ["690 000 0001", "6900000001"],
-  ])("removes the punctuation of %s", async (to, expected) => {
+  ])("removes the punctuation of %s, but not its +", async (to, expected) => {
     await provider().send(notification({ to }));
     expect(api.requests[0]?.body.toMobileNumber).toBe(expected);
   });
@@ -194,6 +194,9 @@ describe("send", () => {
     "306900000001,306900000002",
     "306900000001 306900000002",
     "306900000001\n306900000002",
+    "+306900000001+306900000002",
+    "306900000001+",
+    "+",
     "customer@example.com",
     "",
   ])("refuses %j, which is not a single number, without repeating it", async (to) => {

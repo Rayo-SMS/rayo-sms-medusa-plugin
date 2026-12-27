@@ -59,7 +59,7 @@ moduleIntegrationTestRunner<INotificationModuleService>({
         });
         expect(api.requests).toHaveLength(1);
         expect(api.requests[0]?.body).toMatchObject({
-          toMobileNumber: "306900000001",
+          toMobileNumber: "+306900000001",
           clientRequestId: notification.id,
         });
       });
