@@ -8,6 +8,22 @@ in git (e.g. `v1.0.0`).
 
 ## [Unreleased]
 
+Edit the order messages in the Medusa admin, without touching the code.
+
+### Added
+
+- A settings page in the admin, under **Settings → Rayo SMS**, where you turn each order message on or off, choose who
+  gets it, write its texts in any language, and set the store's language and the team's numbers. It shows each text with
+  example values, its length and its cost.
+- A button on that page that sends a test SMS to a mobile number of your choice.
+
+### Changed
+
+- **Run `npx medusa db:migrate` when you update,** because the plugin has a new table. Until you do, no order message is
+  sent.
+- What you save on the settings page replaces the same part of `orderMessages` in `medusa-config.ts`. Until somebody saves
+  there, your messages stay as they are.
+
 ## [0.4.0] - 2026-12-27
 
 Ready-made order messages: tell your customers, your team or both when an order is placed, shipped, delivered, cancelled
